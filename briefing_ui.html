@@ -1,0 +1,4192 @@
+<!DOCTYPE html>
+<!--
+  [공개 배포 전제 개발 원칙]
+  - 본 파일(briefing_ui.html)은 공개 배포를 전제로 작성됩니다.
+  - API 키, 봇 토큰, Chat ID, 개인정보, 실제 기관/학교 URL 및 로컬 경로는 절대 하드코딩하지 마세요.
+  - 브라우저 단독 미리보기용 Mock 데이터(mockTasks 등)에는 가상의 더미 데이터만 사용하세요.
+-->
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>스케줄 봇</title>
+  <!-- 텔레그램 WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Noto Sans KR 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       [BotFather / 링크트리 미니멀 테마 팔레트]
+       텔레그램 네이티브 다크톤을 기본 기준으로 정밀 매칭
+       ========================================================================== */
+    :root {
+      /* 다크 모드 (기본) */
+      --bg-color: #131920;
+      --card-bg: #1c2734;
+      --card-hover: #223040;
+      --border-color: #263445;
+      --divider-color: #232f3e;
+
+      --text-title: #ffffff;
+      --text-body: #e4ecf5;
+      --text-muted: #7e90a2;
+      --text-subtle: #526374;
+
+      --accent: #2ea6ff;
+      --accent-hover: #54b7ff;
+      --accent-subtle: rgba(46, 166, 255, 0.12);
+
+      --danger: #ef5350;
+      --danger-subtle: rgba(239, 83, 80, 0.15);
+      --warning: #f59e0b;
+      --warning-subtle: rgba(245, 158, 11, 0.15);
+      --success: #34c759;
+
+      --radius-card: 14px;
+      --radius-inner: 10px;
+      --radius-full: 9999px;
+    }
+
+    body.light-mode {
+      /* 라이트 모드 */
+      --bg-color: #f1f3f6;
+      --card-bg: #ffffff;
+      --card-hover: #f8fafc;
+      --border-color: #e2e6eb;
+      --divider-color: #eef1f4;
+
+      --text-title: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+      --text-subtle: #94a3b8;
+
+      --accent: #2481cc;
+      --accent-hover: #1c6fb3;
+      --accent-subtle: rgba(36, 129, 204, 0.1);
+
+      --danger: #e53935;
+      --danger-subtle: rgba(229, 57, 53, 0.1);
+      --warning: #d97706;
+      --warning-subtle: rgba(217, 119, 6, 0.12);
+      --success: #28a745;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-body);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px 16px 40px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* ==========================================================================
+       [상단 프로필 섹션]
+       ========================================================================== */
+    .profile-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      padding-top: 10px;
+    }
+
+    /* 테마 상태 표시 & 토글 버튼 */
+    .theme-toggle-btn {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-body);
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-full);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.15s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: scale(1.05);
+    }
+
+    .profile-avatar {
+      font-size: 3.2rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      user-select: none;
+      background: transparent;
+      box-shadow: none;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+      position: relative;
+    }
+
+    .profile-avatar:hover {
+      transform: scale(1.08) rotate(4deg);
+    }
+
+    .profile-avatar.has-image {
+      font-size: 0;
+    }
+
+    .profile-avatar.has-image:hover {
+      transform: scale(1.05);
+    }
+
+    .profile-avatar:active {
+      transform: scale(0.96);
+    }
+
+    .profile-avatar-img {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--border-color);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+      display: block;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+      animation: avatarFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes avatarFadeIn {
+      from {
+        opacity: 0.5;
+        transform: scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .profile-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text-title);
+      letter-spacing: -0.01em;
+      margin-bottom: 6px;
+    }
+
+    .profile-description {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+      max-width: 320px;
+    }
+
+    .profile-description a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .profile-description a:hover {
+      text-decoration: underline;
+    }
+
+    /* ==========================================================================
+       [섹션 라벨 (My briefings)]
+       ========================================================================== */
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-title);
+      margin-top: 4px;
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+
+    /* ==========================================================================
+       [단일 인셋 카드 컨테이너]
+       ========================================================================== */
+    .inset-card {
+      background: var(--card-bg);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 리스트 행 */
+    .row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease;
+      position: relative;
+    }
+
+    .row-item:hover,
+    .row-item:active {
+      background-color: var(--card-hover);
+    }
+
+    .row-item:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 66px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--divider-color);
+    }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-avatar {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      line-height: 1;
+      flex-shrink: 0;
+      background: transparent !important;
+      user-select: none;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .row-item:hover .row-avatar {
+      transform: scale(1.18);
+    }
+
+    .avatar-blue,
+    .avatar-orange,
+    .avatar-purple,
+    .avatar-accent {
+      background: transparent !important;
+    }
+
+    .row-texts {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text-title);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-arrow {
+      color: var(--text-subtle);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-left: 8px;
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .row-item:hover .row-arrow {
+      transform: translateX(2px);
+      color: var(--accent);
+    }
+
+    /* 새 시각 추가 버튼 행 */
+    .row-action-create {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 0.96rem;
+      font-weight: 600;
+      position: relative;
+      user-select: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .row-action-create:hover {
+      background-color: var(--card-hover);
+      color: var(--accent-hover);
+    }
+
+    .row-action-create::after {
+      content: '';
+      position: absolute;
+      left: 16px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--divider-color);
+    }
+
+    .action-plus-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-full);
+      border: 1.5px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--accent);
+      flex-shrink: 0;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .row-action-create:hover .action-plus-circle {
+      transform: scale(1.1) rotate(90deg);
+      background-color: var(--accent-subtle);
+      border-color: var(--accent-hover);
+      color: var(--accent-hover);
+    }
+
+    /* ==========================================================================
+       [상세 화면 (Detail View)]
+       ========================================================================== */
+    .view-panel {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    .view-panel.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .back-bar {
+      display: flex;
+      align-items: center;
+      padding: 2px 0;
+    }
+
+    .btn-back-link {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-size: 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 4px;
+      border-radius: 6px;
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-back-link:hover {
+      background-color: var(--card-bg);
+      transform: translateX(-2px);
+    }
+
+    .detail-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 6px 0 10px;
+    }
+
+    .detail-avatar {
+      font-size: 3.2rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      user-select: none;
+      background: transparent !important;
+      box-shadow: none !important;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .detail-avatar:hover {
+      transform: scale(1.15) rotate(6deg);
+    }
+
+    .detail-name {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text-title);
+      margin-bottom: 4px;
+    }
+
+    .detail-today-summary,
+    .detail-status-text {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    /* 스위치 행 */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      position: relative;
+    }
+
+    .switch-row::after {
+      content: '';
+      position: absolute;
+      left: 16px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--divider-color);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border-color);
+      transition: .2s ease;
+      border-radius: var(--radius-full);
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s ease;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    input:checked+.slider {
+      background-color: var(--accent);
+    }
+
+    input:checked+.slider:before {
+      transform: translateX(20px);
+    }
+
+    /* ==========================================================================
+       [등록된 시각 행 (터치 시 수정 모드 연동)]
+       ========================================================================== */
+    .schedule-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      position: relative;
+      transition: background-color 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .schedule-item-row:hover {
+      background-color: var(--card-hover);
+    }
+
+    .schedule-item-row::after {
+      content: '';
+      position: absolute;
+      left: 16px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--divider-color);
+    }
+
+    .schedule-info-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .sched-time {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-title);
+    }
+
+    .sched-badge {
+      font-size: 0.78rem;
+      background: var(--accent-subtle);
+      color: var(--accent);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+
+    .sched-edit-hint {
+      font-size: 0.75rem;
+      color: var(--accent);
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      margin-left: 6px;
+    }
+
+    .schedule-item-row:hover .sched-edit-hint {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+
+    .btn-delete {
+      background: transparent;
+      border: none;
+      color: var(--danger);
+      font-size: 1.15rem;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-delete:hover {
+      background: var(--danger-subtle);
+      color: #ff453a;
+      transform: scale(1.15);
+    }
+
+    /* ==========================================================================
+       [인라인 추가/수정 폼 & 3열 휠 타임피커]
+       ========================================================================== */
+    .inline-add-box {
+      display: none;
+      padding: 16px;
+      background: var(--card-hover);
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    .inline-add-box.open {
+      display: flex;
+    }
+
+    .inline-add-box::after {
+      content: '';
+      position: absolute;
+      left: 16px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--divider-color);
+    }
+
+    .form-title-badge {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .form-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: color 0.15s ease;
+    }
+
+    /* 동적 요일 안내 라벨 */
+    .dynamic-day-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+
+    .dynamic-day-label.empty {
+      color: var(--warning);
+      animation: pulseAlert 1.5s infinite alternate;
+    }
+
+    .dynamic-day-label.selected {
+      color: var(--accent);
+    }
+
+    @keyframes pulseAlert {
+      from {
+        opacity: 0.8;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* 휠 타임피커 래퍼 카드 */
+    .wheel-picker-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-inner);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .wheel-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 32px;
+      padding: 0 2px;
+    }
+
+    /* 상단 디지털 시각 디스플레이 */
+    .wheel-display-time {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--accent);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wheel-hint-text {
+      font-size: 0.74rem;
+      color: var(--text-subtle);
+    }
+
+    /* 3열 휠 롤러 본체 (높이 144px, 행 높이 36px) */
+    .wheel-roller-box {
+      position: relative;
+      height: 144px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+      touch-action: pan-y;
+      border-radius: 8px;
+    }
+
+    /* 중앙 선택 렌즈 바 */
+    .wheel-selection-lens {
+      position: absolute;
+      top: 54px;
+      left: 6px;
+      right: 6px;
+      height: 36px;
+      background: var(--accent-subtle);
+      border-top: 1.5px solid var(--accent);
+      border-bottom: 1.5px solid var(--accent);
+      border-radius: 8px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 상하 페이드 그라데이션 오버레이 */
+    .wheel-fade-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: linear-gradient(to bottom,
+          var(--card-bg) 0%,
+          rgba(28, 39, 52, 0.05) 35%,
+          rgba(28, 39, 52, 0.05) 65%,
+          var(--card-bg) 100%);
+    }
+
+    body.light-mode .wheel-fade-overlay {
+      background: linear-gradient(to bottom,
+          var(--card-bg) 0%,
+          rgba(255, 255, 255, 0.05) 35%,
+          rgba(255, 255, 255, 0.05) 65%,
+          var(--card-bg) 100%);
+    }
+
+    /* 스크롤 가능한 각 휠 컬럼 */
+    .wheel-scroll-col {
+      height: 100%;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      position: relative;
+      z-index: 3;
+    }
+
+    .wheel-scroll-col::-webkit-scrollbar {
+      display: none;
+    }
+
+    .col-ampm {
+      flex: 1.2;
+    }
+
+    .col-hour {
+      flex: 1;
+    }
+
+    .col-min {
+      flex: 1;
+    }
+
+    .wheel-padding-spacer {
+      height: 54px;
+      flex-shrink: 0;
+    }
+
+    /* 휠 항목 행 */
+    .wheel-item-row {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      scroll-snap-align: center;
+      cursor: pointer;
+      transition: color 0.12s ease, transform 0.12s ease, font-weight 0.12s ease;
+      position: relative;
+    }
+
+    .wheel-item-row:hover {
+      color: var(--text-title);
+      transform: scale(1.08);
+    }
+
+    /* 중앙 활성 셀: 직접 입력 가능한 인터랙티브 셀 */
+    .wheel-item-row.active {
+      color: var(--text-title);
+      font-weight: 700;
+      transform: scale(1.12);
+      border-radius: 6px;
+    }
+
+    /* 중앙 셀 호버 시 직접 입력 안내 피드백 */
+    .col-hour .wheel-item-row.active:hover,
+    .col-min .wheel-item-row.active:hover {
+      background-color: var(--accent-subtle);
+      color: var(--accent);
+      cursor: text;
+    }
+
+    .col-ampm .wheel-item-row.active:hover {
+      background-color: var(--accent-subtle);
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* [플로팅 중앙 직접 입력 인풋: 휠 DOM을 훼손하지 않고 위치만 부드럽게 스크롤] */
+    .wheel-center-floating-input {
+      position: absolute;
+      top: 56px;
+      height: 32px;
+      width: 52px;
+      background: var(--card-bg);
+      border: 2px solid var(--accent);
+      border-radius: 6px;
+      color: var(--text-title);
+      font-size: 1.2rem;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      font-family: inherit;
+      box-shadow: 0 0 12px rgba(46, 166, 255, 0.45);
+      z-index: 25;
+      padding: 0;
+      margin: 0;
+      transform: translateX(-50%);
+    }
+
+    .wheel-separator-dots {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+      padding: 0 6px;
+      line-height: 144px;
+      user-select: none;
+      z-index: 3;
+    }
+
+    /* 요일 버튼 7개 */
+    .days-row {
+      display: flex;
+      gap: 5px;
+    }
+
+    .day-chip {
+      flex: 1;
+      height: 36px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .day-chip:hover {
+      border-color: var(--accent);
+      color: var(--text-title);
+      transform: translateY(-2px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .day-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .day-chip.active:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    /* 프리셋 텍스트 버튼 */
+    .preset-row {
+      display: flex;
+      gap: 4px;
+    }
+
+    .preset-text-btn {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .preset-text-btn:hover {
+      background: var(--accent-subtle);
+      color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    /* 하단 버튼 행 */
+    .btn-submit-time {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-inner);
+      padding: 12px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-submit-time:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(46, 166, 255, 0.28);
+    }
+
+    .btn-submit-time:active {
+      transform: translateY(0);
+    }
+
+    .btn-cancel-time {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: var(--radius-inner);
+      padding: 12px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-cancel-time:hover {
+      background: var(--card-hover);
+      color: var(--text-title);
+      border-color: var(--accent);
+    }
+
+    /* 카드 하단 액션 링크 행 */
+    .row-action-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 15px 16px;
+      color: var(--accent);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .row-action-link:hover,
+    .row-action-link:active {
+      background-color: var(--card-hover);
+      color: var(--accent-hover);
+    }
+
+    /* 토스트 팝업 */
+    .toast-box {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(28, 39, 52, 0.96);
+      border: 1px solid var(--border-color);
+      color: #ffffff;
+      padding: 11px 22px;
+      border-radius: var(--radius-full);
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      z-index: 9999;
+      opacity: 0;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+
+    .toast-box.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* ======================================================================
+       [신규] 시안 A: 바텀시트 모달 (Action Sheet Modal)
+       ====================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+
+    .modal-backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 auto;
+      background: var(--card-bg);
+      border-top: 1px solid var(--border-color);
+      border-radius: 24px 24px 0 0;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45);
+      z-index: 1001;
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.28s ease;
+      padding: 12px 18px 28px;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .bottom-sheet.show {
+      transform: translateY(0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .completed-load-more-box {
+      padding: 10px 14px 6px;
+      text-align: center;
+    }
+
+    .btn-load-more-completed {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--card-bg);
+      border: 1px dashed var(--border-color);
+      border-radius: var(--radius-inner);
+      color: var(--accent);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-load-more-completed:hover {
+      border-style: solid;
+      background: var(--card-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-load-more-completed:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .completed-end-msg {
+      font-size: 0.8rem;
+      color: var(--text-subtle);
+      padding: 8px 0 2px;
+      text-align: center;
+    }
+
+    .btn-sheet-icon-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      cursor: pointer;
+      padding: 4px 6px;
+      line-height: 1;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sheet-icon-close:hover {
+      background: var(--card-hover);
+      color: var(--text-title);
+    }
+
+    .section-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 0 4px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.3px;
+    }
+
+    .sheet-handle-bar {
+      width: 40px;
+      height: 4px;
+      background: var(--text-subtle);
+      border-radius: 2px;
+      margin: 4px auto 16px;
+      opacity: 0.45;
+    }
+
+    .sheet-header {
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .sheet-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-title);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sheet-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .sheet-card {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-inner);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .sheet-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+      user-select: none;
+    }
+
+    .sheet-item:not(:last-child) {
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .sheet-item:hover {
+      background-color: var(--card-hover);
+    }
+
+    .sheet-item:active {
+      transform: scale(0.99);
+      background-color: var(--card-hover);
+    }
+
+    .sheet-item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sheet-item-avatar {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      line-height: 1;
+      flex-shrink: 0;
+      background: transparent !important;
+      user-select: none;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .sheet-item:hover .sheet-item-avatar {
+      transform: scale(1.15);
+    }
+
+    .sheet-item-texts {
+      text-align: left;
+    }
+
+    .sheet-item-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text-title);
+    }
+
+    .sheet-item-desc {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .sheet-item-arrow {
+      color: var(--text-subtle);
+      font-size: 1.1rem;
+    }
+
+    .btn-sheet-close {
+      width: 100%;
+      padding: 13px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: var(--radius-inner);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sheet-close:hover {
+      background: var(--card-hover);
+      color: var(--text-title);
+      border-color: var(--accent);
+    }
+
+    .btn-sheet-close:active {
+      transform: scale(0.99);
+    }
+
+    /* ==========================================================================
+       [할 일 관리 (Tasks) 전용 스타일]
+       ========================================================================== */
+    .avatar-green {
+      background: transparent !important;
+      color: var(--success);
+    }
+
+    /* 필터 칩 바 */
+    .task-filter-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 0 4px;
+    }
+
+    .task-filter-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .task-chip {
+      padding: 6px 12px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: var(--radius-full);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .task-chip:hover {
+      border-color: var(--accent);
+      color: var(--text-title);
+    }
+
+    .task-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* 할 일 항목 행 */
+    .task-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease;
+      position: relative;
+    }
+
+    .task-item-row:hover,
+    .task-item-row:active {
+      background-color: var(--card-hover);
+    }
+
+    .task-item-row:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 48px;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--divider-color);
+    }
+
+    .task-item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* 커스텀 인터랙티브 체크박스 */
+    .task-checkbox-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--border-color);
+      background: var(--bg-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .task-checkbox-btn:hover {
+      border-color: var(--accent);
+      transform: scale(1.1);
+    }
+
+    .task-checkbox-btn.checked {
+      background: var(--success);
+      border-color: var(--success);
+      color: #ffffff;
+    }
+
+    .task-checkbox-btn .check-mark {
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: none;
+      line-height: 1;
+    }
+
+    .task-checkbox-btn.checked .check-mark {
+      display: block;
+    }
+
+    .task-content-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-title-text {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text-title);
+      word-break: break-word;
+      transition: color 0.15s ease, text-decoration 0.15s ease;
+    }
+
+    .task-item-row.completed .task-title-text {
+      text-decoration: line-through;
+      color: var(--text-subtle);
+    }
+
+    .task-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* D-Day 배지 */
+    .task-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .task-badge.badge-overdue {
+      background: var(--danger-subtle);
+      color: var(--danger);
+      border: 1px solid rgba(239, 83, 80, 0.3);
+    }
+
+    .task-badge.badge-today {
+      background: var(--warning-subtle);
+      color: var(--warning);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .task-badge.badge-future {
+      background: var(--accent-subtle);
+      color: var(--accent);
+      border: 1px solid rgba(46, 166, 255, 0.25);
+    }
+
+    .task-badge.badge-none {
+      background: transparent;
+      color: var(--text-subtle);
+      border: 1px solid var(--border-color);
+    }
+
+    .task-notes-indicator {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      max-width: 180px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-item-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-subtle);
+      font-size: 1.1rem;
+      margin-left: 8px;
+    }
+
+    /* 빈 상태 안내 */
+    .task-empty-state {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .task-empty-icon {
+      font-size: 2.2rem;
+      line-height: 1;
+    }
+
+    /* 완료된 할 일 아코디언 드로어 */
+    .completed-accordion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-card);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      margin-top: 6px;
+    }
+
+    .completed-accordion-header:hover {
+      color: var(--text-title);
+      border-color: var(--accent);
+    }
+
+    .completed-accordion-header .arrow-icon {
+      transition: transform 0.2s ease;
+      font-size: 0.85rem;
+    }
+
+    .completed-accordion-header.open .arrow-icon {
+      transform: rotate(180deg);
+    }
+
+    .completed-accordion-body {
+      display: none;
+      margin-top: 8px;
+    }
+
+    .completed-accordion-body.open {
+      display: block;
+    }
+
+    /* 할 일 입력 폼 (바텀시트 내부) */
+    .task-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .task-form-input,
+    .task-form-textarea {
+      width: 100%;
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-inner);
+      padding: 10px 12px;
+      color: var(--text-title);
+      font-size: 0.94rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .task-form-input:focus,
+    .task-form-textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-subtle);
+    }
+
+    .task-form-textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    .task-quick-dates {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .task-quick-btn {
+      flex: 1;
+      padding: 7px 4px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      text-align: center;
+    }
+
+    .task-quick-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-title);
+    }
+
+    .task-quick-btn.active {
+      background: var(--accent-subtle);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-task-delete {
+      width: 100%;
+      padding: 12px;
+      background: var(--danger-subtle);
+      border: 1px solid rgba(239, 83, 80, 0.3);
+      color: var(--danger);
+      border-radius: var(--radius-inner);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .btn-task-delete:hover {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       [할 일 상세 내용 바텀시트 (Task Detail Sheet) 스타일]
+       ========================================================================== */
+    .task-detail-header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .task-detail-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-title);
+      line-height: 1.4;
+      word-break: break-word;
+      margin-bottom: 16px;
+    }
+
+    .task-detail-title.completed {
+      text-decoration: line-through;
+      color: var(--text-subtle);
+    }
+
+    .task-detail-card {
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-inner);
+      padding: 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .task-detail-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .task-detail-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .task-detail-val {
+      font-size: 0.95rem;
+      color: var(--text-body);
+      font-weight: 500;
+    }
+
+    .task-detail-notes {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-body);
+      padding-top: 2px;
+    }
+
+    .task-detail-notes a {
+      color: var(--accent);
+      text-decoration: underline;
+      word-break: break-all;
+    }
+
+    .task-detail-btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .btn-detail-complete {
+      flex: 1.3;
+      padding: 12px;
+      background: var(--success);
+      border: none;
+      color: #ffffff;
+      border-radius: var(--radius-inner);
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-detail-complete:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-detail-complete.revert {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-body);
+    }
+
+    .btn-detail-complete.revert:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-detail-edit {
+      flex: 1;
+      padding: 12px;
+      background: var(--accent-subtle);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: var(--radius-inner);
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-detail-edit:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .task-detail-sub-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-detail-sub {
+      flex: 1;
+      padding: 10px;
+      background: transparent;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-inner);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-detail-sub:hover {
+      border-color: var(--text-muted);
+      color: var(--text-title);
+    }
+
+    .btn-detail-sub.danger {
+      color: var(--danger);
+      border-color: rgba(239, 83, 80, 0.3);
+    }
+
+    .btn-detail-sub.danger:hover {
+      background: var(--danger-subtle);
+      border-color: var(--danger);
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-container">
+
+    <!-- ======================================================================
+       [화면 1] 메인 허브 화면
+       ====================================================================== -->
+    <div id="homeView" class="view-panel active">
+
+      <!-- 상단 프로필 헤더 -->
+      <div class="profile-section">
+        <button type="button" class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()"
+          title="현재 상태: 다크 모드 (클릭하여 전환)">
+          <span id="themeBtnIcon">🌙</span>
+        </button>
+
+        <div class="profile-avatar" id="homeProfileAvatar" onclick="openAvatarSyncModal()" title="클릭하여 봇 프로필 사진 동기화">
+          <span id="profileAvatarEmoji">⏰</span>
+          <img id="profileAvatarImg" class="profile-avatar-img" alt="스케줄 봇" style="display: none;" onerror="onAvatarImgError()">
+        </div>
+        <!-- [초기 깜빡임/지연 0ms 해소] HTML 파싱 시점에 로컬 캐시 즉시 동기 렌더링 -->
+        <script>
+          (function() {
+            try {
+              var cached = localStorage.getItem('briefing_bot_avatar_cache');
+              if (cached && (cached.startsWith('data:image') || cached.startsWith('data:application/octet-stream'))) {
+                var safe = cached.startsWith('data:application/octet-stream') ? cached.replace('data:application/octet-stream', 'data:image/jpeg') : cached;
+                var img = document.getElementById('profileAvatarImg');
+                var emoji = document.getElementById('profileAvatarEmoji');
+                var container = document.getElementById('homeProfileAvatar');
+                if (img && emoji && container) {
+                  img.src = safe;
+                  img.style.display = 'block';
+                  emoji.style.display = 'none';
+                  container.classList.add('has-image');
+                }
+              }
+            } catch (e) {}
+          })();
+        </script>
+        <h1 class="profile-title">스케줄 봇</h1>
+        <p class="profile-description">
+          구글 캘린더 일정과 할 일을 관리하고 브리핑합니다.<br>
+          <span style="font-size: 0.8rem; color: var(--text-subtle); display: inline-block; margin-top: 4px;">Made by
+            <strong>BaseVector</strong></span>
+        </p>
+      </div>
+
+      <!-- 상단 메인 액션 1: 브리핑 받기 카드 -->
+      <div class="inset-card" style="margin-bottom: 10px;">
+        <div class="row-item" onclick="openBriefingSheet()">
+          <div class="row-left">
+            <div class="row-avatar avatar-accent">⚡</div>
+            <div class="row-texts">
+              <div class="row-title">브리핑 받기</div>
+              <div class="row-subtitle">오늘 • 내일 • 주간 브리핑 즉시 발송</div>
+            </div>
+          </div>
+          <div class="row-arrow">›</div>
+        </div>
+      </div>
+
+      <!-- 상단 메인 액션 2: 할 일 관리 카드 -->
+      <div class="inset-card" style="margin-bottom: 24px;">
+        <div class="row-item" onclick="openTasksView()">
+          <div class="row-left">
+            <div class="row-avatar avatar-green">✅</div>
+            <div class="row-texts">
+              <div class="row-title">할 일 관리</div>
+              <div class="row-subtitle" id="homeSubTasks">할 일 확인 및 관리</div>
+            </div>
+          </div>
+          <div class="row-arrow">›</div>
+        </div>
+      </div>
+
+      <!-- 섹션 타이틀 -->
+      <div>
+        <div class="section-title">나의 브리핑 설정</div>
+
+        <!-- 단일 인셋 카드 -->
+        <div class="inset-card" id="briefingListCard">
+
+          <!-- 오늘 브리핑 -->
+          <div class="row-item" onclick="openDetail('TODAY')">
+            <div class="row-left">
+              <div class="row-avatar avatar-blue">☀️</div>
+              <div class="row-texts">
+                <div class="row-title">오늘 브리핑</div>
+                <div class="row-subtitle" id="homeSubToday">07:30 (매일) • 🟢 ON</div>
+              </div>
+            </div>
+            <div class="row-arrow">›</div>
+          </div>
+
+          <!-- 내일 브리핑 -->
+          <div class="row-item" onclick="openDetail('TOMORROW')">
+            <div class="row-left">
+              <div class="row-avatar avatar-orange">🌙</div>
+              <div class="row-texts">
+                <div class="row-title">내일 브리핑</div>
+                <div class="row-subtitle" id="homeSubTomorrow">20:00 (매일) • 🟢 ON</div>
+              </div>
+            </div>
+            <div class="row-arrow">›</div>
+          </div>
+
+          <!-- 주간 브리핑 -->
+          <div class="row-item" onclick="openDetail('WEEKLY')">
+            <div class="row-left">
+              <div class="row-avatar avatar-purple">📅</div>
+              <div class="row-texts">
+                <div class="row-title">주간 브리핑</div>
+                <div class="row-subtitle" id="homeSubWeekly">08:00 (월) • 🟢 ON</div>
+              </div>
+            </div>
+            <div class="row-arrow">›</div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ======================================================================
+       [화면 2] 상세 설정 화면
+       ====================================================================== -->
+    <div id="detailView" class="view-panel">
+
+      <!-- 뒤로가기 네비게이션 -->
+      <div class="back-bar">
+        <button type="button" class="btn-back-link" onclick="goBackHome()">
+          <span>‹</span>
+          <span>스케줄 봇</span>
+        </button>
+      </div>
+
+      <!-- 브리핑 헤더 -->
+      <div class="detail-header">
+        <div class="detail-avatar avatar-blue" id="detailAvatar">☀️</div>
+        <div class="detail-name" id="detailName">오늘 브리핑</div>
+        <!-- 오늘 예약된 시각 개수 및 시각 표시부 -->
+        <div class="detail-status-text" id="detailTodaySummary">오늘 예약: 1개 (07:30)</div>
+        <div class="detail-status-text" id="detailNextTime">다음 예정: 2026-10-25 07:30 (일)</div>
+      </div>
+
+      <!-- 카드 1: 자동 브리핑 발송 스위치 -->
+      <div class="inset-card" style="margin-bottom: 20px;">
+        <div class="switch-row">
+          <div class="row-texts">
+            <div class="row-title">자동 브리핑 발송</div>
+            <div class="row-subtitle" id="switchSubtitle">활성화됨</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="detailSwitch" onchange="onToggleService(this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 섹션 라벨: 예약된 시각 -->
+      <div class="section-label">
+        <span>예약된 시각</span>
+      </div>
+
+      <!-- 카드 2: 새 시각 추가 행 & 등록된 예약 목록 -->
+      <div class="inset-card">
+        <!-- 새 시각 추가 행 (클릭 시 바텀시트 모달 호출) -->
+        <div class="row-action-create" id="btnShowAddForm" onclick="startAddNewSchedule()">
+          <div class="action-plus-circle">+</div>
+          <span>새 시각 추가</span>
+        </div>
+
+        <!-- 등록된 예약 시각 리스트 (클릭 시 수정 모달 연동) -->
+        <div id="scheduleRowsContainer">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ======================================================================
+       [화면 3] 할 일 관리 화면 (Tasks View)
+       ====================================================================== -->
+    <div id="tasksView" class="view-panel">
+
+      <!-- 뒤로가기 네비게이션 -->
+      <div class="back-bar">
+        <button type="button" class="btn-back-link" onclick="goBackHome()">
+          <span>‹</span>
+          <span>스케줄 봇</span>
+        </button>
+      </div>
+
+      <!-- 할 일 헤더 -->
+      <div class="detail-header">
+        <div class="detail-avatar avatar-green">✅</div>
+        <div class="detail-name">내 할 일</div>
+        <div class="detail-status-text" id="tasksHeaderSummary">불러오는 중...</div>
+      </div>
+
+      <!-- 새 할 일 추가 버튼 카드 -->
+      <div class="inset-card" style="margin-bottom: 12px;">
+        <div class="row-action-create" onclick="openTaskEditSheet(false)">
+          <div class="action-plus-circle">+</div>
+          <span>새 할 일 추가</span>
+        </div>
+      </div>
+
+      <!-- 필터 칩 탭 바 -->
+      <div class="task-filter-chips" id="taskFilterBar">
+        <div class="task-chip active" data-filter="ALL" onclick="setTaskFilter('ALL')">전체</div>
+        <div class="task-chip" data-filter="TODAY" onclick="setTaskFilter('TODAY')">🔥 오늘</div>
+        <div class="task-chip" data-filter="OVERDUE" onclick="setTaskFilter('OVERDUE')">⚠️ 기한 지남</div>
+        <div class="task-chip" data-filter="NO_DUE" onclick="setTaskFilter('NO_DUE')">기한 없음</div>
+      </div>
+
+      <!-- 진행 중인 할 일 목록 카드 -->
+      <div class="inset-card" id="activeTasksCard" style="margin-top: 4px;">
+        <div id="activeTasksContainer">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 완료된 할 일 아코디언 드로어 -->
+      <div id="completedTasksSection" style="display: none; margin-top: 8px;">
+        <div class="completed-accordion-header" id="completedAccordionBtn" onclick="toggleCompletedAccordion()">
+          <span id="completedAccordionTitle">최근 완료된 할 일</span>
+          <span class="arrow-icon">▼</span>
+        </div>
+        <div class="completed-accordion-body" id="completedAccordionBody">
+          <div class="inset-card">
+            <div id="completedTasksContainer">
+              <!-- JS 렌더링 -->
+            </div>
+            <div class="completed-load-more-box" id="completedLoadMoreBox" style="display: none;">
+              <button type="button" class="btn-load-more-completed" id="btnLoadMoreCompleted"
+                onclick="loadMoreCompletedTasks()">
+                <span>이전 완료 항목 더보기</span>
+              </button>
+              <div class="completed-end-msg" id="completedEndMsg" style="display: none;">모든 완료 항목을 불러왔습니다.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- 토스트 말풍선 -->
+  <div class="toast-box" id="toastBox">알림</div>
+
+  <!-- ======================================================================
+     [신규] 시안 A: 바텀시트 모달 (Action Sheet Modal)
+     ====================================================================== -->
+  <div class="modal-backdrop" id="briefingSheetBackdrop" onclick="closeBriefingSheet()"></div>
+  <div class="bottom-sheet" id="briefingSheet">
+    <!-- 상단 핸들 바 -->
+    <div class="sheet-handle-bar"></div>
+
+    <!-- 헤더 -->
+    <div class="sheet-header">
+      <div class="sheet-title">⚡ 브리핑 받기</div>
+      <div class="sheet-subtitle">즉시 전달받을 브리핑을 선택하세요.</div>
+    </div>
+
+    <!-- 브리핑 선택 목록 카드 -->
+    <div class="sheet-card">
+      <!-- 오늘 브리핑 받기 -->
+      <div class="sheet-item" onclick="triggerSendBriefing('TODAY')">
+        <div class="sheet-item-left">
+          <div class="sheet-item-avatar avatar-blue">☀️</div>
+          <div class="sheet-item-texts">
+            <div class="sheet-item-title">오늘 브리핑 받기</div>
+            <div class="sheet-item-desc">오늘의 캘린더 일정 및 할 일 안내</div>
+          </div>
+        </div>
+        <div class="sheet-item-arrow">›</div>
+      </div>
+
+      <!-- 내일 브리핑 받기 -->
+      <div class="sheet-item" onclick="triggerSendBriefing('TOMORROW')">
+        <div class="sheet-item-left">
+          <div class="sheet-item-avatar avatar-orange">🌙</div>
+          <div class="sheet-item-texts">
+            <div class="sheet-item-title">내일 브리핑 받기</div>
+            <div class="sheet-item-desc">내일의 일정 및 사전 준비 사항 안내</div>
+          </div>
+        </div>
+        <div class="sheet-item-arrow">›</div>
+      </div>
+
+      <!-- 주간 브리핑 받기 -->
+      <div class="sheet-item" onclick="triggerSendBriefing('WEEKLY')">
+        <div class="sheet-item-left">
+          <div class="sheet-item-avatar avatar-purple">📅</div>
+          <div class="sheet-item-texts">
+            <div class="sheet-item-title">주간 브리핑 받기</div>
+            <div class="sheet-item-desc">향후 7일간의 주요 일정 및 할 일 종합</div>
+          </div>
+        </div>
+        <div class="sheet-item-arrow">›</div>
+      </div>
+    </div>
+
+    <!-- 닫기 버튼 -->
+    <button type="button" class="btn-sheet-close" onclick="closeBriefingSheet()">닫기</button>
+  </div>
+
+  <!-- ======================================================================
+     [신규] 봇 프로필 아바타 수동 동기화 확인 바텀시트 모달 (Avatar Sync Sheet)
+     ====================================================================== -->
+  <div class="modal-backdrop" id="avatarSyncBackdrop" onclick="closeAvatarSyncModal()"></div>
+  <div class="bottom-sheet" id="avatarSyncSheet">
+    <!-- 상단 핸들 바 -->
+    <div class="sheet-handle-bar"></div>
+
+    <!-- 헤더 -->
+    <div class="sheet-header" style="text-align: center; margin-bottom: 16px;">
+      <div class="sheet-title" style="font-size: 1.25rem; justify-content: center; text-align: center;">스케줄 봇 프로필 동기화</div>
+      <div class="sheet-subtitle" style="margin-top: 6px; font-size: 0.88rem; line-height: 1.5; text-align: center;">
+        텔레그램 서버에서 봇의 최신 프로필 사진을 가져와<br>웹앱 봇의 이미지를 최신 사진으로 동기화하시겠습니까?
+      </div>
+    </div>
+
+    <!-- 팁 안내 카드 -->
+    <div class="sheet-card" style="padding: 12px 14px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px; background: var(--bg-primary);">
+      💡 <b>안내</b>: 봇 사진을 새로 바꾸려면 텔레그램 <b style="color: var(--accent);">@BotFather</b>에서 <code>/setuserpic</code>으로 사진을 등록한 뒤 실행해 주세요.
+    </div>
+
+    <!-- 액션 버튼 영역 (좌: 지금 동기화 / 우: 취소) -->
+    <div style="display: flex; gap: 10px; width: 100%;">
+      <button type="button" id="btnConfirmAvatarSync" class="btn-submit-time" style="flex: 1.3; height: 46px; border-radius: var(--radius-inner); display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="confirmSyncBotProfile()">
+        <span id="syncBtnIcon">🔄</span>
+        <span id="syncBtnText">지금 동기화</span>
+      </button>
+      <button type="button" class="btn-cancel-time" style="flex: 1; height: 46px; border-radius: var(--radius-inner);" onclick="closeAvatarSyncModal()">취소</button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+     [신규] 시각 추가 및 수정 바텀시트 모달 (Time Picker Bottom Sheet)
+     ====================================================================== -->
+  <div class="modal-backdrop" id="timePickerSheetBackdrop" onclick="closeTimePickerSheet()"></div>
+
+  <div class="bottom-sheet" id="timePickerSheet">
+    <!-- 드래그 핸들 바 -->
+    <div class="sheet-handle-bar"></div>
+
+    <!-- 헤더 -->
+    <div class="sheet-header"
+      style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+      <div>
+        <div class="sheet-title" id="timePickerSheetTitle">새 브리핑 시각 추가</div>
+        <div class="sheet-subtitle" id="timePickerSheetSubtitle">발송할 시각과 요일을 설정하세요.</div>
+      </div>
+      <button type="button" class="btn-sheet-icon-close" onclick="closeTimePickerSheet()" title="닫기">✕</button>
+    </div>
+
+    <!-- [휠 타임피커 카드] -->
+    <div class="wheel-picker-card">
+      <div class="wheel-header-row">
+        <div class="form-label">⏰ 발송 시각</div>
+        <div class="wheel-display-time" id="wheelDisplayTime">
+          <span id="displayAmPm">오전</span>
+          <span id="displayHourMin">07:30</span>
+        </div>
+      </div>
+
+      <div class="wheel-hint-text">중앙의 숫자를 누르면 직접 입력할 수 있습니다.</div>
+
+      <!-- [3열 휠 롤러 본체] -->
+      <div class="wheel-roller-box" id="wheelRollerBox">
+        <!-- 중앙 렌즈 바 -->
+        <div class="wheel-selection-lens"></div>
+        <!-- 상하 그라데이션 페이드 -->
+        <div class="wheel-fade-overlay"></div>
+
+        <!-- 컬럼 1: 오전/오후 휠 -->
+        <div class="wheel-scroll-col col-ampm" id="wheelAmPmCol"></div>
+
+        <!-- 컬럼 2: 시(Hour, 01~12) 휠 -->
+        <div class="wheel-scroll-col col-hour" id="wheelHoursCol"></div>
+
+        <!-- 콜론 구분자 -->
+        <div class="wheel-separator-dots">:</div>
+
+        <!-- 컬럼 3: 분(Minute, 00~59) 휠 -->
+        <div class="wheel-scroll-col col-min" id="wheelMinutesCol"></div>
+
+        <!-- [플로팅 인라인 직접 입력 인풋] -->
+        <input type="number" class="wheel-center-floating-input" id="wheelFloatingInput" style="display: none;">
+      </div>
+    </div>
+
+    <!-- [동적 요일 라벨 및 프리셋] -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+      <div class="form-label dynamic-day-label empty" id="daySelectLabel">⚠️ 요일을 선택해 주세요</div>
+      <div class="preset-row">
+        <button type="button" class="preset-text-btn" onclick="quickSelectDays('ALL')">매일</button>
+        <span style="color: var(--text-subtle); font-size: 0.75rem;">•</span>
+        <button type="button" class="preset-text-btn" onclick="quickSelectDays('WEEKDAY')">평일</button>
+        <span style="color: var(--text-subtle); font-size: 0.75rem;">•</span>
+        <button type="button" class="preset-text-btn" onclick="quickSelectDays('WEEKEND')">주말</button>
+      </div>
+    </div>
+
+    <!-- [요일 칩 7개] -->
+    <div class="days-row" style="margin-top: 6px;">
+      <div class="day-chip" data-day="월" onclick="toggleDayChip(this)">월</div>
+      <div class="day-chip" data-day="화" onclick="toggleDayChip(this)">화</div>
+      <div class="day-chip" data-day="수" onclick="toggleDayChip(this)">수</div>
+      <div class="day-chip" data-day="목" onclick="toggleDayChip(this)">목</div>
+      <div class="day-chip" data-day="금" onclick="toggleDayChip(this)">금</div>
+      <div class="day-chip" data-day="토" onclick="toggleDayChip(this)">토</div>
+      <div class="day-chip" data-day="일" onclick="toggleDayChip(this)">일</div>
+    </div>
+
+    <!-- [버튼 행] -->
+    <div style="display: flex; gap: 8px; margin-top: 14px;">
+      <button type="button" class="btn-submit-time" id="btnSubmitSchedule" style="flex: 2;"
+        onclick="saveScheduleAction()">추가하기</button>
+      <button type="button" class="btn-cancel-time" style="flex: 1;" onclick="closeTimePickerSheet()">취소</button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+     [신규] 할 일 추가/수정 바텀시트 모달 (Task Edit Bottom Sheet)
+     ====================================================================== -->
+  <div class="modal-backdrop" id="taskEditSheetBackdrop" onclick="closeTaskEditSheet()"></div>
+
+  <div class="bottom-sheet" id="taskEditSheet">
+    <!-- 드래그 핸들 바 -->
+    <div class="sheet-handle-bar"></div>
+
+    <!-- 헤더 -->
+    <div class="sheet-header"
+      style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
+      <div>
+        <div class="sheet-title" id="taskEditSheetTitle">새 할 일 추가</div>
+        <div class="sheet-subtitle" id="taskEditSheetSubtitle">구글 할 일(Tasks)에 새 일정을 등록합니다.</div>
+      </div>
+      <button type="button" class="btn-sheet-icon-close" onclick="closeTaskEditSheet()" title="닫기">✕</button>
+    </div>
+
+    <!-- 할 일 제목 -->
+    <div class="task-form-group">
+      <div class="form-label">📌 할 일 제목</div>
+      <input type="text" id="taskInputTitle" class="task-form-input" placeholder="어떤 할 일인가요?" autocomplete="off">
+    </div>
+
+    <!-- 마감일 선택 -->
+    <div class="task-form-group">
+      <div class="form-label">📅 마감일</div>
+      <div class="task-quick-dates">
+        <button type="button" class="task-quick-btn" id="taskQuickToday" onclick="setTaskQuickDate('TODAY')">🔥
+          오늘</button>
+        <button type="button" class="task-quick-btn" id="taskQuickTomorrow"
+          onclick="setTaskQuickDate('TOMORROW')">내일</button>
+        <button type="button" class="task-quick-btn" id="taskQuickNone" onclick="setTaskQuickDate('NONE')">기한
+          없음</button>
+      </div>
+      <input type="date" id="taskInputDueDate" class="task-form-input" style="margin-top: 6px;"
+        onchange="onTaskDateInputChange()">
+    </div>
+
+    <!-- 메모 (선택 사항) -->
+    <div class="task-form-group">
+      <div class="form-label">📝 메모 (선택)</div>
+      <textarea id="taskInputNotes" class="task-form-textarea" placeholder="세부 내용이나 링크를 남겨보세요."></textarea>
+    </div>
+
+    <!-- 액션 버튼 -->
+    <div style="display: flex; gap: 8px; margin-top: 14px;">
+      <button type="button" class="btn-submit-time" id="btnSubmitTask" style="flex: 2;"
+        onclick="saveTaskAction()">추가하기</button>
+      <button type="button" class="btn-cancel-time" style="flex: 1;" onclick="closeTaskEditSheet()">취소</button>
+    </div>
+
+    <!-- 삭제 버튼 (수정 모드 시 노출) -->
+    <button type="button" class="btn-task-delete" id="btnDeleteTask" onclick="deleteTaskAction()">이 할 일 삭제하기</button>
+  </div>
+
+  <!-- ======================================================================
+     [신규] 할 일 상세 내용 바텀시트 모달 (Task Detail Bottom Sheet)
+     ====================================================================== -->
+  <div class="modal-backdrop" id="taskDetailSheetBackdrop" onclick="closeTaskDetailSheet()"></div>
+
+  <div class="bottom-sheet" id="taskDetailSheet">
+    <!-- 드래그 핸들 바 -->
+    <div class="sheet-handle-bar"></div>
+
+    <!-- 헤더 영역 -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+      <div class="task-detail-header-meta">
+        <span class="task-badge" id="taskDetailBadge">마감: 오늘</span>
+      </div>
+      <button type="button" class="btn-sheet-icon-close" onclick="closeTaskDetailSheet()" title="닫기">✕</button>
+    </div>
+
+    <!-- 제목 -->
+    <div class="task-detail-title" id="taskDetailTitle">할 일 제목</div>
+
+    <!-- 정보 카드 -->
+    <div class="task-detail-card">
+      <!-- 마감일 -->
+      <div class="task-detail-field">
+        <div class="task-detail-label">📅 마감일자</div>
+        <div class="task-detail-val" id="taskDetailDueDate">마감: 오늘</div>
+      </div>
+
+      <!-- 메모 -->
+      <div class="task-detail-field">
+        <div class="task-detail-label">📝 세부 내용 / 메모</div>
+        <div class="task-detail-notes" id="taskDetailNotes">메모가 없습니다.</div>
+      </div>
+    </div>
+
+    <!-- 상단 주요 버튼 행: [완료/복구] & [수정하기] -->
+    <div class="task-detail-btn-row">
+      <button type="button" class="btn-detail-complete" id="btnDetailToggleComplete"
+        onclick="onDetailToggleCompleteAction()">
+        <span id="detailCompleteIcon">✓</span>
+        <span id="detailCompleteText">완료하기</span>
+      </button>
+      <button type="button" class="btn-detail-edit" onclick="onDetailEditAction()">
+        <span>✏️</span>
+        <span>수정하기</span>
+      </button>
+    </div>
+
+    <!-- 하단 보조 버튼 행: [삭제하기] & [닫기] -->
+    <div class="task-detail-sub-actions">
+      <button type="button" class="btn-detail-sub danger" onclick="onDetailDeleteAction()">🗑️ 삭제</button>
+      <button type="button" class="btn-detail-sub" onclick="closeTaskDetailSheet()">닫기</button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+     [자바스크립트 로직]
+     ========================================================================== -->
+  <script>
+    // 텔레그램 WebApp 초기화
+    if (window.Telegram && window.Telegram.WebApp) {
+      try {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      } catch (e) { }
+    }
+
+    // 데이터 상태 저장소
+    let currentKey = 'TODAY';
+    let editingScheduleIndex = null; // null: 신규 추가 모드 | 숫자: 해당 인덱스 수정 모드
+
+    const stateData = {
+      TODAY: {
+        name: '오늘 브리핑',
+        icon: '☀️',
+        avatarClass: 'avatar-blue',
+        enabled: true,
+        nextTime: '2026-10-25 07:30 (일)',
+        schedules: [
+          { time: '07:30', days: ['일', '월', '화', '수', '목', '금', '토'] }
+        ]
+      },
+      TOMORROW: {
+        name: '내일 브리핑',
+        icon: '🌙',
+        avatarClass: 'avatar-orange',
+        enabled: true,
+        nextTime: '2026-10-24 20:00 (토)',
+        schedules: [
+          { time: '20:00', days: ['일', '월', '화', '수', '목', '금', '토'] }
+        ]
+      },
+      WEEKLY: {
+        name: '주간 브리핑',
+        icon: '📅',
+        avatarClass: 'avatar-purple',
+        enabled: true,
+        nextTime: '2026-10-26 08:00 (월)',
+        schedules: [
+          { time: '08:00', days: ['월'] }
+        ]
+      }
+    };
+
+    // ==========================================================================
+    // [할 일 상태 저장소 & Mock 데이터]
+    // ==========================================================================
+    let tasksState = {
+      activeTasks: [],
+      completedTasks: [],
+      summary: { totalCount: 0, todayCount: 0, overdueCount: 0, completedCount: 0 },
+      currentFilter: 'ALL',
+      isCompletedOpen: false,
+      editingTaskId: null,
+      currentDetailTaskId: null,
+      completedNextPageToken: null,
+      hasMoreCompleted: false,
+      isLoadingMore: false
+    };
+
+    const mockTasks = {
+      activeTasks: [
+        { id: 'mock-1', title: '주간 업무 보고서 제출', dueDate: '2026-10-25', notes: '팀장님 이메일로 첨부 발송\n관련 문서: https://docs.google.com', badgeType: 'today', badgeText: '마감: 오늘', completed: false },
+        { id: 'mock-2', title: '도서관 대출 도서 반납', dueDate: '2026-10-24', notes: '반납 연장 불가 (본관 2층 대출실)', badgeType: 'overdue', badgeText: '⚠️ 1일 지남', completed: false },
+        { id: 'mock-3', title: '알고리즘 문제 풀이 스터디', dueDate: '2026-10-27', notes: '문제 링크: https://leetcode.com', badgeType: 'future', badgeText: '마감: 2026.10.27', completed: false },
+        { id: 'mock-4', title: '운동화 세탁 맡기기', dueDate: '', notes: '주말 전까지 찾기', badgeType: 'none', badgeText: '', completed: false }
+      ],
+      completedTasks: [
+        { id: 'mock-5', title: '치과 정기 검진 예약', dueDate: '2026-10-23', notes: '', completed: true }
+      ],
+      summary: { totalCount: 4, todayCount: 1, overdueCount: 1, completedCount: 1 }
+    };
+
+    // ==========================================================================
+    // [1. 테마 관리]
+    // ==========================================================================
+    function initTheme() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem('briefing_theme_pref');
+      } catch (e) { }
+
+      if (saved === 'light') {
+        applyTheme(true);
+      } else if (saved === 'dark') {
+        applyTheme(false);
+      } else {
+        let isDark = true;
+        if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.colorScheme) {
+          isDark = (window.Telegram.WebApp.colorScheme === 'dark');
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+          isDark = false;
+        }
+        applyTheme(!isDark);
+      }
+    }
+
+    function applyTheme(isLight) {
+      document.body.classList.toggle('light-mode', isLight);
+      const iconEl = document.getElementById('themeBtnIcon');
+      const btnEl = document.getElementById('themeToggleBtn');
+
+      if (isLight) {
+        if (iconEl) iconEl.textContent = '☀️';
+        if (btnEl) btnEl.title = '현재 모드: 라이트 모드 (클릭하여 다크 모드로 전환)';
+      } else {
+        if (iconEl) iconEl.textContent = '🌙';
+        if (btnEl) btnEl.title = '현재 모드: 다크 모드 (클릭하여 라이트 모드로 전환)';
+      }
+    }
+
+    function toggleTheme() {
+      haptic('light');
+      const isNowLight = !document.body.classList.contains('light-mode');
+      applyTheme(isNowLight);
+      try {
+        localStorage.setItem('briefing_theme_pref', isNowLight ? 'light' : 'dark');
+      } catch (e) { }
+      toast(`${isNowLight ? '라이트 모드' : '다크 모드'}로 변경되었습니다.`);
+    }
+
+    // ==========================================================================
+    // [2. 화면 전환 (홈 <-> 브리핑 상세 <-> 할 일 관리)]
+    // ==========================================================================
+    function openDetail(key) {
+      haptic('light');
+      closeBriefingSheet();
+      closeTimePickerSheet();
+      closeTaskEditSheet();
+      closeTaskDetailSheet();
+      document.getElementById('homeView').classList.remove('active');
+      document.getElementById('tasksView').classList.remove('active');
+      document.getElementById('detailView').classList.remove('active');
+
+      currentKey = key;
+      editingScheduleIndex = null;
+      const data = stateData[key];
+
+      const avatarEl = document.getElementById('detailAvatar');
+      avatarEl.className = `detail-avatar ${data.avatarClass}`;
+      avatarEl.textContent = data.icon;
+      document.getElementById('detailName').textContent = data.name;
+
+      document.getElementById('detailSwitch').checked = data.enabled;
+      document.getElementById('switchSubtitle').textContent = data.enabled ? '활성화됨' : '꺼짐';
+
+      // 오늘 예약 개수 및 시각 헤더 요약 갱신
+      updateDetailHeaderSummary();
+
+      renderScheduleRows();
+
+      document.getElementById('detailView').classList.add('active');
+
+      // 텔레그램 네이티브 뒤로가기 버튼 연동
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+        window.Telegram.WebApp.BackButton.show();
+        window.Telegram.WebApp.BackButton.onClick(goBackHome);
+      }
+    }
+
+    function openTasksView() {
+      haptic('light');
+      closeBriefingSheet();
+      closeTimePickerSheet();
+      closeTaskEditSheet();
+      closeTaskDetailSheet();
+      document.getElementById('homeView').classList.remove('active');
+      document.getElementById('detailView').classList.remove('active');
+      document.getElementById('tasksView').classList.add('active');
+
+      // 텔레그램 네이티브 뒤로가기 버튼 연동
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+        window.Telegram.WebApp.BackButton.show();
+        window.Telegram.WebApp.BackButton.onClick(goBackHome);
+      }
+
+      loadTasksData();
+    }
+
+    // [신규] 상세 헤더 오늘 예약 시각 개수 및 시각 실시간 갱신 (시안 2)
+    function updateDetailHeaderSummary() {
+      const summaryEl = document.getElementById('detailTodaySummary');
+      const nextTimeEl = document.getElementById('detailNextTime');
+      if (!summaryEl) return;
+
+      const data = stateData[currentKey];
+      if (!data) return;
+
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+      const todayDay = dayNames[new Date().getDay()]; // 오늘 요일 (예: '토')
+      const scheds = data.schedules || [];
+
+      // 오늘 요일이 포함된 스케줄 필터링
+      const todayScheds = scheds.filter(s => s.days && s.days.includes(todayDay));
+
+      summaryEl.className = 'detail-status-text';
+      if (scheds.length === 0) {
+        summaryEl.textContent = '등록된 예약 없음';
+      } else if (todayScheds.length > 0) {
+        const times = todayScheds.map(s => s.time).sort().join(', ');
+        summaryEl.textContent = `오늘 예약: ${todayScheds.length}개 (${times})`;
+      } else {
+        const allTimes = scheds.map(s => s.time).sort().join(', ');
+        summaryEl.textContent = `오늘 예약 없음 (전체 ${scheds.length}개: ${allTimes})`;
+      }
+
+      if (nextTimeEl) {
+        nextTimeEl.textContent = data.enabled
+          ? `다음 예정: ${data.nextTime}`
+          : '자동 발송이 꺼져 있습니다.';
+      }
+    }
+
+    function goBackHome() {
+      haptic('light');
+      closeBriefingSheet();
+      closeTimePickerSheet();
+      closeTaskEditSheet();
+      closeTaskDetailSheet();
+      closeFloatingCenterInput(true);
+      document.getElementById('detailView').classList.remove('active');
+      document.getElementById('tasksView').classList.remove('active');
+      document.getElementById('homeView').classList.add('active');
+
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+        window.Telegram.WebApp.BackButton.hide();
+      }
+
+      updateHomeSummaries();
+    }
+
+    function updateHomeSummaries() {
+      const s = stateData;
+      document.getElementById('homeSubToday').textContent = `${formatList(s.TODAY.schedules)} • ${s.TODAY.enabled ? '🟢 ON' : '🔴 OFF'}`;
+      document.getElementById('homeSubTomorrow').textContent = `${formatList(s.TOMORROW.schedules)} • ${s.TOMORROW.enabled ? '🟢 ON' : '🔴 OFF'}`;
+      document.getElementById('homeSubWeekly').textContent = `${formatList(s.WEEKLY.schedules)} • ${s.WEEKLY.enabled ? '🟢 ON' : '🔴 OFF'}`;
+      updateHomeTasksSummary();
+    }
+
+    function formatList(schedules) {
+      if (!schedules || schedules.length === 0) return '등록 없음';
+      return schedules.map(item => `${item.time} (${formatDays(item.days)})`).join(', ');
+    }
+
+    function formatDays(days) {
+      if (!days || days.length === 0) return '없음';
+      if (days.length === 7) return '매일';
+      const j = days.join(',');
+      if (j === '월,화,수,목,금') return '평일';
+      if (j === '토,일') return '주말';
+      return days.join(',');
+    }
+
+    // ==========================================================================
+    // [3. 등록된 시각 목록 렌더링 & 수정(Edit) 모드 진입]
+    // ==========================================================================
+    function renderScheduleRows() {
+      const container = document.getElementById('scheduleRowsContainer');
+      container.innerHTML = '';
+
+      const list = stateData[currentKey].schedules;
+      if (!list || list.length === 0) {
+        container.innerHTML = `
+        <div style="padding: 16px; text-align: center; color: var(--text-subtle); font-size: 0.85rem;">
+          등록된 예약 시각이 없습니다.
+        </div>
+      `;
+        return;
+      }
+
+      list.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'schedule-item-row';
+        row.title = '클릭하여 시각 및 요일 수정';
+        row.onclick = () => startEditSchedule(idx);
+
+        row.innerHTML = `
+        <div class="schedule-info-left">
+          <span class="sched-time">${item.time}</span>
+          <span class="sched-badge">${formatDays(item.days)}</span>
+          <span class="sched-edit-hint">✏️ 수정</span>
+        </div>
+        <button type="button" class="btn-delete" onclick="event.stopPropagation(); deleteSchedule(${idx})" title="삭제">✕</button>
+      `;
+        container.appendChild(row);
+      });
+    }
+
+    // 기존 등록된 예약 항목 수정 모드 시작 (바텀시트 모달)
+    function startEditSchedule(idx) {
+      openTimePickerSheet(true, idx);
+    }
+
+    // 신규 추가 모드 시작 (바텀시트 모달)
+    function startAddNewSchedule() {
+      openTimePickerSheet(false);
+    }
+
+    function deleteSchedule(idx) {
+      haptic('warning');
+      const removed = stateData[currentKey].schedules.splice(idx, 1)[0];
+      if (editingScheduleIndex === idx) {
+        closeTimePickerSheet();
+      }
+      renderScheduleRows();
+      updateDetailHeaderSummary();
+      updateHomeSummaries();
+      toast(`[${removed.time}] 예약이 삭제되었습니다.`);
+
+      // GAS 백엔드 비동기 동기화
+      if (isGasEnvironment()) {
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.nextTime) {
+              stateData[currentKey].nextTime = res.nextTime;
+              updateDetailHeaderSummary();
+            }
+          })
+          .withFailureHandler(err => {
+            toast('서버 삭제 실패: ' + (err.message || err));
+          })
+          .apiSaveBriefingSchedules(currentKey, stateData[currentKey].schedules);
+      }
+    }
+
+    // ==========================================================================
+    // [4. 3열 휠 타임피커 (오전/오후 + 12시간 + 분)]
+    // ==========================================================================
+    const ROW_HEIGHT = 36;
+    let wheelAmPm = 'AM';  // 'AM' | 'PM'
+    let wheelHour12 = 7;   // 1 ~ 12
+    let wheelMin = 30;     // 0 ~ 59
+    let isWheelInitialized = false;
+
+    // 플로팅 인라인 직접 입력 모드 상태 추적
+    let activeFloatingType = null; // 'HOUR' | 'MIN' | null
+
+    function initWheelPicker() {
+      if (isWheelInitialized) return;
+
+      const ampmCol = document.getElementById('wheelAmPmCol');
+      const hoursCol = document.getElementById('wheelHoursCol');
+      const minsCol = document.getElementById('wheelMinutesCol');
+      const rollerBox = document.getElementById('wheelRollerBox');
+      const floatingInput = document.getElementById('wheelFloatingInput');
+      if (!ampmCol || !hoursCol || !minsCol) return;
+
+      // 1) 오전/오후 컬럼 생성
+      let ampmHtml = '<div class="wheel-padding-spacer"></div>';
+      ampmHtml += `<div class="wheel-item-row" data-val="AM" onclick="onWheelItemClick('AM')">오전</div>`;
+      ampmHtml += `<div class="wheel-item-row" data-val="PM" onclick="onWheelItemClick('PM')">오후</div>`;
+      ampmHtml += '<div class="wheel-padding-spacer"></div>';
+      ampmCol.innerHTML = ampmHtml;
+
+      // 2) 시(Hour 01~12) 컬럼 생성 (항상 01~12 불변 순서)
+      let hoursHtml = '<div class="wheel-padding-spacer"></div>';
+      for (let h = 1; h <= 12; h++) {
+        const val = String(h).padStart(2, '0');
+        hoursHtml += `<div class="wheel-item-row" data-val="${h}" onclick="onWheelHourClick(${h}, this)">${val}</div>`;
+      }
+      hoursHtml += '<div class="wheel-padding-spacer"></div>';
+      hoursCol.innerHTML = hoursHtml;
+
+      // 3) 분(Minute 00~59) 컬럼 생성 (항상 00~59 불변 순서)
+      let minsHtml = '<div class="wheel-padding-spacer"></div>';
+      for (let m = 0; m < 60; m++) {
+        const val = String(m).padStart(2, '0');
+        minsHtml += `<div class="wheel-item-row" data-val="${m}" onclick="onWheelMinClick(${m}, this)">${val}</div>`;
+      }
+      minsHtml += '<div class="wheel-padding-spacer"></div>';
+      minsCol.innerHTML = minsHtml;
+
+      // 스크롤 리스너 부착
+      ampmCol.addEventListener('scroll', onAmPmScrollHandler, { passive: true });
+      hoursCol.addEventListener('scroll', onHourScrollHandler, { passive: true });
+      minsCol.addEventListener('scroll', onMinScrollHandler, { passive: true });
+
+      // 휠 롤러 조작 시 열려 있던 플로팅 인풋을 즉시 닫고 커밋
+      if (rollerBox) {
+        rollerBox.addEventListener('wheel', () => {
+          closeFloatingCenterInput(true);
+        }, { passive: true });
+
+        rollerBox.addEventListener('touchstart', (e) => {
+          if (e.target !== floatingInput) {
+            closeFloatingCenterInput(true);
+          }
+        }, { passive: true });
+      }
+
+      // 플로팅 인풋 키 입력 및 포커스 리스너
+      if (floatingInput) {
+        floatingInput.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            closeFloatingCenterInput(true);
+          } else if (e.key === 'Escape') {
+            closeFloatingCenterInput(false);
+          }
+        };
+
+        floatingInput.onblur = () => {
+          closeFloatingCenterInput(true);
+        };
+
+        floatingInput.oninput = () => {
+          if (floatingInput.value.length > 2) {
+            floatingInput.value = floatingInput.value.slice(0, 2);
+          }
+        };
+      }
+
+      // 상단 디지털 시각 표시부 탭 연동
+      const displayAmPmEl = document.getElementById('displayAmPm');
+      const displayTimeEl = document.getElementById('displayHourMin');
+      if (displayAmPmEl) {
+        displayAmPmEl.style.cursor = 'pointer';
+        displayAmPmEl.onclick = () => {
+          const next = (wheelAmPm === 'AM') ? 'PM' : 'AM';
+          scrollToAmPm(next, true);
+        };
+      }
+      if (displayTimeEl) {
+        displayTimeEl.style.cursor = 'pointer';
+        displayTimeEl.onclick = () => {
+          openFloatingCenterInput('HOUR');
+        };
+      }
+
+      isWheelInitialized = true;
+    }
+
+    function onAmPmScrollHandler() {
+      closeFloatingCenterInput(true);
+      const col = document.getElementById('wheelAmPmCol');
+      const idx = Math.min(1, Math.max(0, Math.round(col.scrollTop / ROW_HEIGHT)));
+      const val = (idx === 0) ? 'AM' : 'PM';
+      if (val !== wheelAmPm) {
+        wheelAmPm = val;
+        haptic('light');
+        updateWheelDisplay();
+        highlightActiveWheelRows();
+      }
+    }
+
+    function onHourScrollHandler() {
+      closeFloatingCenterInput(true);
+      const col = document.getElementById('wheelHoursCol');
+      const idx = Math.min(11, Math.max(0, Math.round(col.scrollTop / ROW_HEIGHT)));
+      const val = idx + 1;
+      if (val !== wheelHour12) {
+        wheelHour12 = val;
+        haptic('light');
+        updateWheelDisplay();
+        highlightActiveWheelRows();
+      }
+    }
+
+    function onMinScrollHandler() {
+      closeFloatingCenterInput(true);
+      const col = document.getElementById('wheelMinutesCol');
+      const idx = Math.min(59, Math.max(0, Math.round(col.scrollTop / ROW_HEIGHT)));
+      if (idx !== wheelMin) {
+        wheelMin = idx;
+        haptic('light');
+        updateWheelDisplay();
+        highlightActiveWheelRows();
+      }
+    }
+
+    function scrollToAmPm(val, smooth = true) {
+      wheelAmPm = val;
+      const col = document.getElementById('wheelAmPmCol');
+      const top = (val === 'AM') ? 0 : ROW_HEIGHT;
+      col.scrollTo({ top: top, behavior: smooth ? 'smooth' : 'auto' });
+      updateWheelDisplay();
+      highlightActiveWheelRows();
+    }
+
+    function scrollToHourVal(h, smooth = true) {
+      wheelHour12 = Math.min(12, Math.max(1, h));
+      const col = document.getElementById('wheelHoursCol');
+      const top = (wheelHour12 - 1) * ROW_HEIGHT;
+      col.scrollTo({ top: top, behavior: smooth ? 'smooth' : 'auto' });
+      updateWheelDisplay();
+      highlightActiveWheelRows();
+    }
+
+    function scrollToMinVal(m, smooth = true) {
+      wheelMin = Math.min(59, Math.max(0, m));
+      const col = document.getElementById('wheelMinutesCol');
+      const top = wheelMin * ROW_HEIGHT;
+      col.scrollTo({ top: top, behavior: smooth ? 'smooth' : 'auto' });
+      updateWheelDisplay();
+      highlightActiveWheelRows();
+    }
+
+    function setWheelTime(timeStr, smooth = true) {
+      if (!timeStr) return;
+      const parts = timeStr.split(':');
+      let h24 = parseInt(parts[0], 10) || 0;
+      let min = parseInt(parts[1], 10) || 0;
+
+      let ampm = (h24 >= 12) ? 'PM' : 'AM';
+      let h12 = h24 % 12;
+      if (h12 === 0) h12 = 12;
+
+      scrollToAmPm(ampm, smooth);
+      scrollToHourVal(h12, smooth);
+      scrollToMinVal(min, smooth);
+    }
+
+    function getWheelTimeString() {
+      let h24 = wheelHour12;
+      if (wheelAmPm === 'AM') {
+        if (h24 === 12) h24 = 0;
+      } else {
+        if (h24 < 12) h24 += 12;
+      }
+      const hStr = String(h24).padStart(2, '0');
+      const mStr = String(wheelMin).padStart(2, '0');
+      return `${hStr}:${mStr}`;
+    }
+
+    function updateWheelDisplay() {
+      const ampmText = (wheelAmPm === 'AM') ? '오전' : '오후';
+      const hStr = String(wheelHour12).padStart(2, '0');
+      const mStr = String(wheelMin).padStart(2, '0');
+
+      const ampmEl = document.getElementById('displayAmPm');
+      const timeEl = document.getElementById('displayHourMin');
+      if (ampmEl) ampmEl.textContent = ampmText;
+      if (timeEl) timeEl.textContent = `${hStr}:${mStr}`;
+    }
+
+    function highlightActiveWheelRows() {
+      const ampmCol = document.getElementById('wheelAmPmCol');
+      const hoursCol = document.getElementById('wheelHoursCol');
+      const minsCol = document.getElementById('wheelMinutesCol');
+      if (!ampmCol || !hoursCol || !minsCol) return;
+
+      ampmCol.querySelectorAll('.wheel-item-row').forEach(el => {
+        el.classList.toggle('active', el.dataset.val === wheelAmPm);
+      });
+      hoursCol.querySelectorAll('.wheel-item-row').forEach(el => {
+        el.classList.toggle('active', parseInt(el.dataset.val, 10) === wheelHour12);
+      });
+      minsCol.querySelectorAll('.wheel-item-row').forEach(el => {
+        el.classList.toggle('active', parseInt(el.dataset.val, 10) === wheelMin);
+      });
+    }
+
+    // ==========================================================================
+    // [중앙 선택 셀 탭 시 플로팅 인라인 직접 입력 (휠 DOM 훼손 없음)]
+    // ==========================================================================
+    function onWheelItemClick(val) {
+      closeFloatingCenterInput(true);
+      if (wheelAmPm === val) {
+        const toggleVal = (wheelAmPm === 'AM') ? 'PM' : 'AM';
+        haptic('light');
+        scrollToAmPm(toggleVal, true);
+      } else {
+        scrollToAmPm(val, true);
+      }
+    }
+
+    function onWheelHourClick(h, element) {
+      if (wheelHour12 === h) {
+        // 이미 중앙에 위치한 활성 시(Hour) 셀을 누르면 플로팅 직접 입력 열기
+        openFloatingCenterInput('HOUR');
+      } else {
+        closeFloatingCenterInput(true);
+        scrollToHourVal(h, true);
+      }
+    }
+
+    function onWheelMinClick(m, element) {
+      if (wheelMin === m) {
+        // 이미 중앙에 위치한 활성 분(Minute) 셀을 누르면 플로팅 직접 입력 열기
+        openFloatingCenterInput('MIN');
+      } else {
+        closeFloatingCenterInput(true);
+        scrollToMinVal(m, true);
+      }
+    }
+
+    // 플로팅 직접 입력창 열기 (렌즈 위 해당 열의 정중앙에 띄움)
+    function openFloatingCenterInput(type) {
+      haptic('medium');
+      closeFloatingCenterInput(true); // 기존 열려있던 것 커밋
+
+      activeFloatingType = type;
+      const input = document.getElementById('wheelFloatingInput');
+      const rollerBox = document.getElementById('wheelRollerBox');
+      const targetCol = (type === 'HOUR')
+        ? document.getElementById('wheelHoursCol')
+        : document.getElementById('wheelMinutesCol');
+
+      if (!input || !rollerBox || !targetCol) return;
+
+      const rollerRect = rollerBox.getBoundingClientRect();
+      const colRect = targetCol.getBoundingClientRect();
+      const centerLeft = (colRect.left - rollerRect.left) + (colRect.width / 2);
+
+      input.style.left = `${centerLeft}px`;
+      input.value = (type === 'HOUR') ? wheelHour12 : wheelMin;
+      input.min = (type === 'HOUR') ? 1 : 0;
+      input.max = (type === 'HOUR') ? 12 : 59;
+      input.style.display = 'block';
+
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 15);
+    }
+
+    // 플로팅 직접 입력창 닫기 & 휠 스크롤 위치 이동
+    function closeFloatingCenterInput(commit = true) {
+      const input = document.getElementById('wheelFloatingInput');
+      if (!input || input.style.display === 'none') return;
+
+      const type = activeFloatingType;
+      activeFloatingType = null;
+      const rawVal = input.value;
+      input.style.display = 'none';
+
+      if (commit && rawVal !== '') {
+        let parsed = parseInt(rawVal, 10);
+        if (type === 'HOUR') {
+          if (isNaN(parsed) || parsed < 1) parsed = 1;
+          if (parsed > 12) parsed = 12;
+          // 중요: 휠 DOM의 텍스트는 건드리지 않고, 12번 셀의 스크롤 위치로 부드럽게 이동!
+          scrollToHourVal(parsed, true);
+        } else if (type === 'MIN') {
+          if (isNaN(parsed) || parsed < 0) parsed = 0;
+          if (parsed > 59) parsed = 59;
+          // 중요: 휠 DOM 텍스트 불변, 해당 분 셀의 스크롤 위치로 부드럽게 이동!
+          scrollToMinVal(parsed, true);
+        }
+      }
+    }
+
+    // 바깥 클릭 시 플로팅 인풋 안전하게 닫기
+    document.addEventListener('pointerdown', (e) => {
+      const input = document.getElementById('wheelFloatingInput');
+      if (input && input.style.display !== 'none' && e.target !== input) {
+        closeFloatingCenterInput(true);
+      }
+    });
+
+    // ==========================================================================
+    // [5. 시각 추가/수정 바텀시트 모달 & 동적 요일 라벨링]
+    // ==========================================================================
+    function openTimePickerSheet(isEditMode = false, editIdx = null) {
+      haptic('light');
+      closeBriefingSheet();
+      closeFloatingCenterInput(true);
+
+      editingScheduleIndex = isEditMode ? editIdx : null;
+
+      const sheet = document.getElementById('timePickerSheet');
+      const backdrop = document.getElementById('timePickerSheetBackdrop');
+      const titleEl = document.getElementById('timePickerSheetTitle');
+      const subtitleEl = document.getElementById('timePickerSheetSubtitle');
+      const submitBtn = document.getElementById('btnSubmitSchedule');
+
+      if (isEditMode && editIdx !== null) {
+        const target = stateData[currentKey].schedules[editIdx];
+        if (titleEl) titleEl.textContent = '✏️ 예약 시각 수정';
+        if (subtitleEl) subtitleEl.textContent = '선택한 예약의 발송 시각과 요일을 변경합니다.';
+        if (submitBtn) submitBtn.textContent = '수정 완료';
+
+        initWheelPicker();
+
+        setTimeout(() => {
+          setWheelTime(target.time, false);
+        }, 50);
+
+        document.querySelectorAll('.day-chip').forEach(c => {
+          const d = c.getAttribute('data-day');
+          c.classList.toggle('active', target.days && target.days.includes(d));
+        });
+        updateDayLabel();
+      } else {
+        if (titleEl) titleEl.textContent = '새 브리핑 시각 추가';
+        if (subtitleEl) subtitleEl.textContent = '새롭게 발송할 시각과 요일을 설정하세요.';
+        if (submitBtn) submitBtn.textContent = '추가하기';
+
+        initWheelPicker();
+
+        document.querySelectorAll('.day-chip').forEach(c => c.classList.remove('active'));
+        updateDayLabel();
+        setTimeout(() => {
+          setWheelTime('07:30', false);
+        }, 50);
+      }
+
+      if (sheet && backdrop) {
+        backdrop.classList.add('show');
+        sheet.classList.add('show');
+      }
+    }
+
+    function closeTimePickerSheet() {
+      closeFloatingCenterInput(true);
+      const sheet = document.getElementById('timePickerSheet');
+      const backdrop = document.getElementById('timePickerSheetBackdrop');
+      if (sheet && backdrop) {
+        sheet.classList.remove('show');
+        backdrop.classList.remove('show');
+      }
+      editingScheduleIndex = null;
+    }
+
+    function toggleInlineAdd(show, isEditMode = false) {
+      if (show) {
+        openTimePickerSheet(isEditMode, editingScheduleIndex);
+      } else {
+        closeTimePickerSheet();
+      }
+    }
+
+    function toggleDayChip(el) {
+      haptic('light');
+      el.classList.toggle('active');
+      updateDayLabel();
+    }
+
+    function quickSelectDays(type) {
+      haptic('light');
+      document.querySelectorAll('.day-chip').forEach(c => {
+        const d = c.getAttribute('data-day');
+        if (type === 'ALL') c.classList.add('active');
+        if (type === 'WEEKDAY') c.classList.toggle('active', ['월', '화', '수', '목', '금'].includes(d));
+        if (type === 'WEEKEND') c.classList.toggle('active', ['토', '일'].includes(d));
+      });
+      updateDayLabel();
+    }
+
+    function updateDayLabel() {
+      const labelEl = document.getElementById('daySelectLabel');
+      const selected = [];
+      document.querySelectorAll('.day-chip.active').forEach(c => {
+        selected.push(c.getAttribute('data-day'));
+      });
+
+      if (selected.length === 0) {
+        labelEl.className = 'form-label dynamic-day-label empty';
+        labelEl.textContent = '⚠️ 요일을 선택해 주세요';
+        return;
+      }
+
+      labelEl.className = 'form-label dynamic-day-label selected';
+
+      if (selected.length === 1) {
+        labelEl.textContent = `📅 매주 ${selected[0]}`;
+      } else if (selected.length === 7) {
+        labelEl.textContent = '📅 매일';
+      } else {
+        const joined = selected.join(',');
+        if (joined === '월,화,수,목,금') {
+          labelEl.textContent = '📅 평일 (월~금)';
+        } else if (joined === '토,일') {
+          labelEl.textContent = '📅 주말 (토,일)';
+        } else {
+          labelEl.textContent = `📅 매주 ${selected.join(', ')}`;
+        }
+      }
+    }
+
+    function saveScheduleAction() {
+      closeFloatingCenterInput(true);
+
+      const selected = [];
+      document.querySelectorAll('.day-chip.active').forEach(c => {
+        selected.push(c.getAttribute('data-day'));
+      });
+
+      if (selected.length === 0) {
+        haptic('warning');
+        const labelEl = document.getElementById('daySelectLabel');
+        labelEl.style.transform = 'scale(1.05)';
+        setTimeout(() => labelEl.style.transform = 'scale(1)', 200);
+        toast('요일을 최소 1개 이상 선택해 주세요.');
+        return;
+      }
+
+      haptic('medium');
+      const timeVal = getWheelTimeString();
+      const scheds = stateData[currentKey].schedules;
+
+      if (editingScheduleIndex !== null) {
+        scheds[editingScheduleIndex] = { time: timeVal, days: selected };
+        scheds.sort((a, b) => a.time.localeCompare(b.time));
+        toast(`[${timeVal}] 예약이 수정되었습니다.`);
+      } else {
+        const exist = scheds.find(s => s.time === timeVal);
+        if (exist) {
+          exist.days = Array.from(new Set([...exist.days, ...selected]));
+          toast(`[${timeVal}] 기존 시각에 요일이 병합되었습니다.`);
+        } else {
+          scheds.push({ time: timeVal, days: selected });
+          scheds.sort((a, b) => a.time.localeCompare(b.time));
+          toast(`[${timeVal}] 새 예약이 등록되었습니다.`);
+        }
+      }
+
+      renderScheduleRows();
+      updateDetailHeaderSummary();
+      updateHomeSummaries();
+      closeTimePickerSheet();
+
+      // GAS 백엔드 비동기 동기화
+      if (isGasEnvironment()) {
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.nextTime) {
+              stateData[currentKey].nextTime = res.nextTime;
+              updateDetailHeaderSummary();
+            }
+          })
+          .withFailureHandler(err => {
+            toast('서버 저장 실패: ' + (err.message || err));
+          })
+          .apiSaveBriefingSchedules(currentKey, scheds);
+      }
+    }
+
+    // ==========================================================================
+    // [6. 스위치 토글 & 즉시 발송]
+    // ==========================================================================
+    function onToggleService(checked) {
+      haptic('medium');
+      stateData[currentKey].enabled = checked;
+      document.getElementById('switchSubtitle').textContent = checked ? '활성화됨' : '꺼짐';
+      updateDetailHeaderSummary();
+      updateHomeSummaries();
+      toast(`${stateData[currentKey].name}이 ${checked ? '켜졌습니다(ON)' : '꺼졌습니다(OFF)'}.`);
+
+      // GAS 백엔드 비동기 동기화
+      if (isGasEnvironment()) {
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.nextTime) {
+              stateData[currentKey].nextTime = res.nextTime;
+              updateDetailHeaderSummary();
+            }
+          })
+          .withFailureHandler(err => {
+            toast('서버 변경 실패: ' + (err.message || err));
+          })
+          .apiToggleBriefing(currentKey, checked);
+      }
+    }
+
+    function triggerSendNow() {
+      triggerSendBriefing(currentKey);
+    }
+
+    // ==========================================================================
+    // [6-1. 바텀시트 모달 컨트롤 & 브리핑 즉시 발송]
+    // ==========================================================================
+    function openBriefingSheet() {
+      haptic('light');
+      closeFloatingCenterInput(true);
+      const sheet = document.getElementById('briefingSheet');
+      const backdrop = document.getElementById('briefingSheetBackdrop');
+      if (sheet && backdrop) {
+        backdrop.classList.add('show');
+        sheet.classList.add('show');
+      }
+    }
+
+    function closeBriefingSheet() {
+      const sheet = document.getElementById('briefingSheet');
+      const backdrop = document.getElementById('briefingSheetBackdrop');
+      if (sheet && backdrop) {
+        sheet.classList.remove('show');
+        backdrop.classList.remove('show');
+      }
+    }
+
+    // ==========================================================================
+    // [봇 프로필 아바타 수동 동기화 모달 & RPC]
+    // ==========================================================================
+    function openAvatarSyncModal() {
+      haptic('light');
+      closeFloatingCenterInput(true);
+      const sheet = document.getElementById('avatarSyncSheet');
+      const backdrop = document.getElementById('avatarSyncBackdrop');
+      if (sheet && backdrop) {
+        backdrop.classList.add('show');
+        sheet.classList.add('show');
+      }
+    }
+
+    function closeAvatarSyncModal() {
+      const sheet = document.getElementById('avatarSyncSheet');
+      const backdrop = document.getElementById('avatarSyncBackdrop');
+      if (sheet && backdrop) {
+        sheet.classList.remove('show');
+        backdrop.classList.remove('show');
+      }
+    }
+
+    let isSyncingAvatar = false;
+    function confirmSyncBotProfile() {
+      if (isSyncingAvatar) return;
+      isSyncingAvatar = true;
+      haptic('medium');
+
+      const btn = document.getElementById('btnConfirmAvatarSync');
+      const btnText = document.getElementById('syncBtnText');
+      const btnIcon = document.getElementById('syncBtnIcon');
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = '동기화 중...';
+      if (btnIcon) btnIcon.textContent = '⏳';
+
+      toast('🔄 텔레그램에서 최신 프로필 사진을 가져오는 중...');
+
+      if (!isGasEnvironment()) {
+        setTimeout(() => {
+          isSyncingAvatar = false;
+          if (btn) btn.disabled = false;
+          if (btnText) btnText.textContent = '지금 동기화';
+          if (btnIcon) btnIcon.textContent = '🔄';
+          closeAvatarSyncModal();
+          toast('✅ [목업] 봇 프로필 사진이 동기화되었습니다.');
+          haptic('success');
+        }, 800);
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          isSyncingAvatar = false;
+          if (btn) btn.disabled = false;
+          if (btnText) btnText.textContent = '지금 동기화';
+          if (btnIcon) btnIcon.textContent = '🔄';
+          closeAvatarSyncModal();
+
+          if (res && res.success) {
+            if (res.hasPhoto && res.photoDataUrl) {
+              updateHomeProfileAvatar(res.photoDataUrl);
+              toast('✅ ' + (res.message || '봇 프로필 사진이 동기화되었습니다!'));
+              haptic('success');
+            } else {
+              updateHomeProfileAvatar(null);
+              toast('ℹ️ ' + (res.message || '등록된 프로필 사진이 없어 기본 이모티콘으로 복원되었습니다.'));
+              haptic('warning');
+            }
+          } else {
+            toast('⚠️ ' + (res ? res.message : '동기화 처리에 실패했습니다.'));
+            haptic('error');
+          }
+        })
+        .withFailureHandler(err => {
+          isSyncingAvatar = false;
+          if (btn) btn.disabled = false;
+          if (btnText) btnText.textContent = '지금 동기화';
+          if (btnIcon) btnIcon.textContent = '🔄';
+          closeAvatarSyncModal();
+          toast('동기화 오류: ' + (err.message || err));
+          haptic('error');
+        })
+        .apiSyncBotProfilePhoto();
+    }
+
+    function triggerSendBriefing(category) {
+      haptic('success');
+      closeBriefingSheet();
+      const target = stateData[category] || stateData.TODAY;
+      toast(`[${target.name}]을 즉시 발송합니다...`);
+
+      // GAS 백엔드 즉시 발송 RPC 호출
+      if (isGasEnvironment()) {
+        google.script.run
+          .withSuccessHandler(msg => {
+            toast(msg || `[${target.name}] 발송 완료!`);
+          })
+          .withFailureHandler(err => {
+            toast('발송 실패: ' + (err.message || err));
+          })
+          .apiSendBriefingNow(category);
+      }
+    }
+
+    // ==========================================================================
+    // [7. 햅틱 및 토스트]
+    // ==========================================================================
+    function haptic(type) {
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback) {
+        try {
+          if (type === 'light') window.Telegram.WebApp.HapticFeedback.impactOccurred('light');
+          if (type === 'medium') window.Telegram.WebApp.HapticFeedback.impactOccurred('medium');
+          if (type === 'warning') window.Telegram.WebApp.HapticFeedback.notificationOccurred('warning');
+          if (type === 'success') window.Telegram.WebApp.HapticFeedback.notificationOccurred('success');
+        } catch (e) { }
+      }
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById('toastBox');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    // ==========================================================================
+    // [8. GAS 백엔드 RPC 통신 계층 & 프로필 아바타]
+    // ==========================================================================
+    function isGasEnvironment() {
+      return typeof google !== 'undefined' && google.script && google.script.run;
+    }
+
+    /**
+     * 메인 화면의 스케줄 봇 프로필 아바타 갱신 (Base64 원형 이미지 또는 시계 이모티콘)
+     * @param {string|null} dataUrl
+     */
+    function updateHomeProfileAvatar(dataUrl) {
+      console.log('[Avatar] updateHomeProfileAvatar 호출됨. dataUrl 존재:', !!dataUrl, '길이:', dataUrl ? dataUrl.length : 0);
+      const avatarContainer = document.getElementById('homeProfileAvatar');
+      const emojiEl = document.getElementById('profileAvatarEmoji');
+      const imgEl = document.getElementById('profileAvatarImg');
+      if (!avatarContainer || !emojiEl || !imgEl) {
+        console.warn('[Avatar] 필수 아바타 DOM 요소를 찾지 못했습니다.');
+        return;
+      }
+
+      if (dataUrl && typeof dataUrl === 'string' && (dataUrl.startsWith('data:image') || dataUrl.startsWith('data:application/octet-stream'))) {
+        // 혹시 octet-stream으로 저장되었더라도 브라우저 이미지 디코딩을 위해 image/jpeg로 자동 보정
+        const safeDataUrl = dataUrl.startsWith('data:application/octet-stream')
+          ? dataUrl.replace('data:application/octet-stream', 'data:image/jpeg')
+          : dataUrl;
+
+        // 로컬스토리지 캐시 영구 동기화 (다음 진입 시 0ms 즉시 표시용)
+        try {
+          if (localStorage.getItem('briefing_bot_avatar_cache') !== safeDataUrl) {
+            localStorage.setItem('briefing_bot_avatar_cache', safeDataUrl);
+          }
+        } catch (e) {}
+
+        // 이미 동일한 이미지가 표시 중이면 DOM 재할당 생략 (불필요한 리로드/깜빡임 원천 차단)
+        if (imgEl.getAttribute('src') !== safeDataUrl) {
+          imgEl.src = safeDataUrl;
+        }
+        imgEl.style.display = 'block';
+        emojiEl.style.display = 'none';
+        avatarContainer.classList.add('has-image');
+        console.log('[Avatar] 원형 아바타 이미지 표시 완료 (길이: ' + safeDataUrl.length + '자)');
+      } else {
+        // 프로필 사진이 없거나 삭제된 경우 로컬 캐시도 함께 제거
+        try {
+          localStorage.removeItem('briefing_bot_avatar_cache');
+        } catch (e) {}
+
+        imgEl.removeAttribute('src');
+        imgEl.style.display = 'none';
+        emojiEl.style.display = 'inline-block';
+        avatarContainer.classList.remove('has-image');
+        console.log('[Avatar] 기본 시계 이모티콘(⏰) 모드로 유지/복원');
+      }
+    }
+
+    /**
+     * 프로필 이미지 로드 에러 시 기본 시계 이모티콘(⏰)으로 안전 복원
+     */
+    function onAvatarImgError() {
+      const currentSrc = document.getElementById('profileAvatarImg')?.getAttribute('src');
+      console.warn('[Avatar] <img> onerror 이벤트 발생 (현재 src 존재 여부:', !!currentSrc, ')');
+      if (currentSrc) {
+        try { localStorage.removeItem('briefing_bot_avatar_cache'); } catch (e) {}
+        updateHomeProfileAvatar(null);
+      }
+    }
+
+    // 브라우저 F12 콘솔에서 즉시 수동 테스트할 수 있도록 전역 함수 노출
+    window.debugUpdateAvatar = updateHomeProfileAvatar;
+
+    function loadInitialData() {
+      if (!isGasEnvironment()) {
+        updateHomeTasksSummary();
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(serverData => {
+          console.log('[Init] GAS serverData 수신 완료:', serverData);
+          window.lastServerData = serverData; // 브라우저 콘솔에서 즉시 점검 가능하도록 저장
+          if (serverData && typeof serverData === 'object') {
+            ['TODAY', 'TOMORROW', 'WEEKLY'].forEach(k => {
+              if (serverData[k]) {
+                stateData[k] = Object.assign(stateData[k] || {}, serverData[k]);
+              }
+            });
+            if (serverData.tasksSummary) {
+              tasksState.summary = serverData.tasksSummary;
+              updateHomeTasksSummary();
+            }
+            // 스케줄 봇 프로필 사진 동기화 반영
+            console.log('[Init] serverData.botProfilePhoto 존재 여부:', !!serverData.botProfilePhoto);
+            if (serverData.botProfilePhoto) {
+              updateHomeProfileAvatar(serverData.botProfilePhoto);
+            } else {
+              updateHomeProfileAvatar(null);
+            }
+            updateHomeSummaries();
+            if (document.getElementById('detailView').classList.contains('active')) {
+              updateDetailHeaderSummary();
+              renderScheduleRows();
+            }
+          }
+        })
+        .withFailureHandler(err => {
+          console.warn('[Init] GAS 데이터 로드 실패:', err);
+        })
+        .apiGetBriefingSettings();
+    }
+
+    // ==========================================================================
+    // [9. 할 일 관리 (Tasks) 프론트엔드 비즈니스 로직]
+    // ==========================================================================
+    function loadTasksData() {
+      const summaryHeader = document.getElementById('tasksHeaderSummary');
+      if (summaryHeader) summaryHeader.textContent = '할 일 목록 불러오는 중...';
+
+      if (!isGasEnvironment()) {
+        tasksState.activeTasks = JSON.parse(JSON.stringify(mockTasks.activeTasks));
+        tasksState.completedTasks = JSON.parse(JSON.stringify(mockTasks.completedTasks));
+        tasksState.summary = Object.assign({}, mockTasks.summary);
+        tasksState.hasMoreCompleted = true; // 목업에서도 더보기 테스트 가능
+        renderTasks();
+        updateTasksHeaderSummary();
+        updateHomeTasksSummary();
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) {
+            tasksState.activeTasks = res.activeTasks || [];
+            tasksState.completedTasks = res.completedTasks || [];
+            tasksState.completedNextPageToken = res.completedNextPageToken || null;
+            tasksState.hasMoreCompleted = !!res.hasMoreCompleted;
+            tasksState.summary = res.summary || { totalCount: 0, todayCount: 0, overdueCount: 0, completedCount: 0 };
+            renderTasks();
+            updateTasksHeaderSummary();
+            updateHomeTasksSummary();
+          }
+        })
+        .withFailureHandler(err => {
+          toast('할 일 로딩 실패: ' + (err.message || err));
+          if (summaryHeader) summaryHeader.textContent = '목록을 불러오지 못했습니다.';
+        })
+        .apiGetTasks();
+    }
+
+    function updateHomeTasksSummary() {
+      const el = document.getElementById('homeSubTasks');
+      if (!el) return;
+      const s = tasksState.summary;
+      if (!s || typeof s.totalCount !== 'number') {
+        el.textContent = '할 일 확인 및 관리';
+        return;
+      }
+      if (s.totalCount === 0) {
+        el.textContent = '예정된 할 일 없음 • 모두 완료 🎉';
+      } else {
+        const parts = [];
+        if (s.todayCount > 0) parts.push(`오늘 마감 ${s.todayCount}건`);
+        if (s.overdueCount > 0) parts.push(`기한 지남 ${s.overdueCount}건`);
+        parts.push(`진행 중 ${s.totalCount}건`);
+        el.textContent = parts.join(' • ');
+      }
+    }
+
+    function updateTasksHeaderSummary() {
+      const el = document.getElementById('tasksHeaderSummary');
+      if (!el) return;
+      const s = tasksState.summary;
+      if (s.totalCount === 0) {
+        el.textContent = '현재 모든 할 일이 완료되었습니다!';
+      } else {
+        const parts = [];
+        if (s.todayCount > 0) parts.push(`🔥 오늘 마감 ${s.todayCount}개`);
+        if (s.overdueCount > 0) parts.push(`⚠️ 기한 지남 ${s.overdueCount}개`);
+        parts.push(`진행 중 ${s.totalCount}개`);
+        el.textContent = parts.join(' • ');
+      }
+    }
+
+    function setTaskFilter(filter) {
+      haptic('light');
+      tasksState.currentFilter = filter;
+      document.querySelectorAll('#taskFilterBar .task-chip').forEach(c => {
+        c.classList.toggle('active', c.getAttribute('data-filter') === filter);
+      });
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('activeTasksContainer');
+      if (!container) return;
+
+      const filter = tasksState.currentFilter;
+      const filtered = tasksState.activeTasks.filter(t => {
+        if (filter === 'TODAY') return t.badgeType === 'today';
+        if (filter === 'OVERDUE') return t.badgeType === 'overdue';
+        if (filter === 'NO_DUE') return !t.dueDate;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        let emptyMsg = '등록된 할 일이 없습니다.';
+        let emptyIcon = '✨';
+        if (filter === 'TODAY') {
+          emptyMsg = '오늘 마감인 할 일이 없습니다.';
+          emptyIcon = '☀️';
+        } else if (filter === 'OVERDUE') {
+          emptyMsg = '기한이 지난 할 일이 없습니다. 잘하고 계시네요!';
+          emptyIcon = '👏';
+        } else if (filter === 'NO_DUE') {
+          emptyMsg = '기한 없는 할 일이 없습니다.';
+          emptyIcon = '📅';
+        }
+
+        container.innerHTML = `
+          <div class="task-empty-state">
+            <div class="task-empty-icon">${emptyIcon}</div>
+            <div>${emptyMsg}</div>
+          </div>
+        `;
+      } else {
+        container.innerHTML = filtered.map(t => {
+          let badgeHtml = '';
+          if (t.badgeType && t.badgeType !== 'none') {
+            badgeHtml = `<span class="task-badge badge-${t.badgeType}">${escapeHtml(t.badgeText)}</span>`;
+          } else if (t.dueDate) {
+            badgeHtml = `<span class="task-badge badge-future">마감: ${escapeHtml(t.dueDate.replace(/-/g, '.'))}</span>`;
+          }
+
+          let notesHtml = '';
+          if (t.notes) {
+            notesHtml = `<span class="task-notes-indicator" title="${escapeHtml(t.notes)}">📝 ${escapeHtml(t.notes)}</span>`;
+          }
+
+          return `
+            <div class="task-item-row" data-id="${t.id}">
+              <div class="task-item-left" onclick="onTaskItemClick('${t.id}')">
+                <div class="task-checkbox-btn" onclick="event.stopPropagation(); toggleTaskCheck('${t.id}')" title="완료 처리">
+                  <span class="check-mark">✓</span>
+                </div>
+                <div class="task-content-box">
+                  <div class="task-title-text">${escapeHtml(t.title)}</div>
+                  <div class="task-meta-row">
+                    ${badgeHtml}
+                    ${notesHtml}
+                  </div>
+                </div>
+              </div>
+              <div class="task-item-right" onclick="onTaskItemClick('${t.id}')">
+                <span>›</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 완료된 목록 렌더링
+      renderCompletedTasks();
+    }
+
+    function renderCompletedTasks() {
+      const sec = document.getElementById('completedTasksSection');
+      const title = document.getElementById('completedAccordionTitle');
+      const container = document.getElementById('completedTasksContainer');
+      if (!sec || !title || !container) return;
+
+      const compList = tasksState.completedTasks;
+      if (compList.length === 0) {
+        sec.style.display = 'none';
+        return;
+      }
+
+      sec.style.display = 'block';
+      title.textContent = '최근 완료된 할 일';
+
+      container.innerHTML = compList.map(t => {
+        return `
+          <div class="task-item-row completed" data-id="${t.id}">
+            <div class="task-item-left" onclick="onTaskItemClick('${t.id}')">
+              <div class="task-checkbox-btn checked" onclick="event.stopPropagation(); toggleTaskCheck('${t.id}')" title="완료 취소">
+                <span class="check-mark">✓</span>
+              </div>
+              <div class="task-content-box">
+                <div class="task-title-text">${escapeHtml(t.title)}</div>
+                <div class="task-meta-row">
+                  ${t.dueDate ? `<span class="task-badge badge-none">마감: ${escapeHtml(t.dueDate)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="task-item-right" onclick="onTaskItemClick('${t.id}')">
+              <span>›</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateCompletedLoadMoreUI();
+    }
+
+    function loadMoreCompletedTasks() {
+      if (tasksState.isLoadingMore || !tasksState.hasMoreCompleted) return;
+      haptic('light');
+      tasksState.isLoadingMore = true;
+
+      const btn = document.getElementById('btnLoadMoreCompleted');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '완료 항목 불러오는 중...';
+      }
+
+      if (!isGasEnvironment()) {
+        setTimeout(() => {
+          tasksState.isLoadingMore = false;
+          const extra = [
+            { id: 'mock-extra-1', title: '온라인 강의 수강 완료', dueDate: '2026-10-20', notes: '', completed: true },
+            { id: 'mock-extra-2', title: '교재 분실 신고 처리', dueDate: '2026-10-19', notes: '', completed: true }
+          ];
+          tasksState.completedTasks = tasksState.completedTasks.concat(extra);
+          tasksState.hasMoreCompleted = false;
+          renderCompletedTasks();
+          toast('이전 완료 항목을 추가로 불러왔습니다.');
+        }, 500);
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          tasksState.isLoadingMore = false;
+          if (res && res.success && res.completedTasks && res.completedTasks.length > 0) {
+            tasksState.completedTasks = tasksState.completedTasks.concat(res.completedTasks);
+            tasksState.completedNextPageToken = res.nextPageToken || null;
+            tasksState.hasMoreCompleted = !!res.hasMore;
+            renderCompletedTasks();
+            toast(`이전 완료 항목 ${res.completedTasks.length}건을 추가로 불러왔습니다.`);
+          } else {
+            tasksState.hasMoreCompleted = false;
+            updateCompletedLoadMoreUI();
+            toast('더 이상 불러올 이전 완료 항목이 없습니다.');
+          }
+        })
+        .withFailureHandler(err => {
+          tasksState.isLoadingMore = false;
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '이전 완료 항목 더보기';
+          }
+          toast('추가 로딩 실패: ' + (err.message || err));
+        })
+        .apiGetMoreCompletedTasks(tasksState.completedNextPageToken);
+    }
+
+    function updateCompletedLoadMoreUI() {
+      const box = document.getElementById('completedLoadMoreBox');
+      const btn = document.getElementById('btnLoadMoreCompleted');
+      const endMsg = document.getElementById('completedEndMsg');
+      if (!box || !btn) return;
+
+      if (tasksState.completedTasks.length === 0) {
+        box.style.display = 'none';
+        return;
+      }
+
+      box.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = '이전 완료 항목 더보기';
+
+      if (tasksState.hasMoreCompleted) {
+        btn.style.display = 'flex';
+        if (endMsg) endMsg.style.display = 'none';
+      } else {
+        btn.style.display = 'none';
+        if (endMsg) {
+          endMsg.style.display = 'block';
+          endMsg.textContent = '모든 완료 항목을 불러왔습니다.';
+        }
+      }
+    }
+
+    function toggleCompletedAccordion() {
+      haptic('light');
+      tasksState.isCompletedOpen = !tasksState.isCompletedOpen;
+      const btn = document.getElementById('completedAccordionBtn');
+      const body = document.getElementById('completedAccordionBody');
+      if (btn && body) {
+        btn.classList.toggle('open', tasksState.isCompletedOpen);
+        body.classList.toggle('open', tasksState.isCompletedOpen);
+      }
+    }
+
+    function toggleTaskCheck(taskId) {
+      // 1. 활성 목록에서 찾기 (완료 처리)
+      const activeIdx = tasksState.activeTasks.findIndex(t => t.id === taskId);
+      if (activeIdx !== -1) {
+        haptic('success');
+        const task = tasksState.activeTasks.splice(activeIdx, 1)[0];
+        task.completed = true;
+        tasksState.completedTasks.unshift(task);
+
+        tasksState.summary.totalCount = tasksState.activeTasks.length;
+        if (task.badgeType === 'today') tasksState.summary.todayCount = Math.max(0, tasksState.summary.todayCount - 1);
+        if (task.badgeType === 'overdue') tasksState.summary.overdueCount = Math.max(0, tasksState.summary.overdueCount - 1);
+        tasksState.summary.completedCount = tasksState.completedTasks.length;
+
+        renderTasks();
+        updateTasksHeaderSummary();
+        updateHomeTasksSummary();
+        toast(`[${task.title}] 할 일을 완료했습니다! 🎉`);
+
+        if (isGasEnvironment()) {
+          google.script.run
+            .withFailureHandler(err => {
+              toast('완료 저장 실패: ' + (err.message || err));
+              loadTasksData();
+            })
+            .apiToggleTaskStatus(taskId, true);
+        }
+        return;
+      }
+
+      // 2. 완료 목록에서 찾기 (미완료 복구)
+      const compIdx = tasksState.completedTasks.findIndex(t => t.id === taskId);
+      if (compIdx !== -1) {
+        haptic('medium');
+        const task = tasksState.completedTasks.splice(compIdx, 1)[0];
+        task.completed = false;
+        tasksState.activeTasks.push(task);
+
+        tasksState.summary.totalCount = tasksState.activeTasks.length;
+        tasksState.summary.completedCount = tasksState.completedTasks.length;
+
+        renderTasks();
+        updateTasksHeaderSummary();
+        updateHomeTasksSummary();
+        toast(`[${task.title}] 할 일을 다시 진행 중으로 변경했습니다.`);
+
+        if (isGasEnvironment()) {
+          google.script.run
+            .withFailureHandler(err => {
+              toast('복구 실패: ' + (err.message || err));
+              loadTasksData();
+            })
+            .apiToggleTaskStatus(taskId, false);
+        }
+      }
+    }
+
+    function openTaskEditSheet(isEdit = false, task = null) {
+      haptic('light');
+      closeBriefingSheet();
+      closeTimePickerSheet();
+      closeTaskDetailSheet();
+
+      const sheet = document.getElementById('taskEditSheet');
+      const backdrop = document.getElementById('taskEditSheetBackdrop');
+      const titleEl = document.getElementById('taskEditSheetTitle');
+      const subEl = document.getElementById('taskEditSheetSubtitle');
+      const submitBtn = document.getElementById('btnSubmitTask');
+      const deleteBtn = document.getElementById('btnDeleteTask');
+
+      const titleInput = document.getElementById('taskInputTitle');
+      const dateInput = document.getElementById('taskInputDueDate');
+      const notesInput = document.getElementById('taskInputNotes');
+
+      if (isEdit && task) {
+        tasksState.editingTaskId = task.id;
+        if (titleEl) titleEl.textContent = '✏️ 할 일 수정';
+        if (subEl) subEl.textContent = '할 일의 제목, 마감일, 메모를 변경합니다.';
+        if (submitBtn) submitBtn.textContent = '수정 완료';
+        if (deleteBtn) deleteBtn.style.display = 'block';
+
+        if (titleInput) titleInput.value = task.title || '';
+        if (dateInput) dateInput.value = task.dueDate || '';
+        if (notesInput) notesInput.value = task.notes || '';
+        syncQuickDateButtons(task.dueDate || '');
+      } else {
+        tasksState.editingTaskId = null;
+        if (titleEl) titleEl.textContent = '새 할 일 추가';
+        if (subEl) subEl.textContent = '구글 할 일(Tasks)에 새 일정을 등록합니다.';
+        if (submitBtn) submitBtn.textContent = '추가하기';
+        if (deleteBtn) deleteBtn.style.display = 'none';
+
+        if (titleInput) titleInput.value = '';
+        if (dateInput) dateInput.value = '';
+        if (notesInput) notesInput.value = '';
+        syncQuickDateButtons('');
+      }
+
+      if (sheet && backdrop) {
+        backdrop.classList.add('show');
+        sheet.classList.add('show');
+      }
+
+      setTimeout(() => {
+        if (titleInput) titleInput.focus();
+      }, 100);
+    }
+
+    function closeTaskEditSheet() {
+      const sheet = document.getElementById('taskEditSheet');
+      const backdrop = document.getElementById('taskEditSheetBackdrop');
+      if (sheet && backdrop) {
+        sheet.classList.remove('show');
+        backdrop.classList.remove('show');
+      }
+      tasksState.editingTaskId = null;
+    }
+
+    // ==========================================================================
+    // [9-1. 할 일 상세 내용 바텀시트 모달 컨트롤 (Task Detail Sheet)]
+    // ==========================================================================
+    function openTaskDetailSheet(taskId) {
+      haptic('light');
+      closeBriefingSheet();
+      closeTimePickerSheet();
+      closeTaskEditSheet();
+
+      const all = [...tasksState.activeTasks, ...tasksState.completedTasks];
+      const task = all.find(t => t.id === taskId);
+      if (!task) return;
+
+      tasksState.currentDetailTaskId = taskId;
+
+      const sheet = document.getElementById('taskDetailSheet');
+      const backdrop = document.getElementById('taskDetailSheetBackdrop');
+      const titleEl = document.getElementById('taskDetailTitle');
+      const badgeEl = document.getElementById('taskDetailBadge');
+      const dueEl = document.getElementById('taskDetailDueDate');
+      const notesEl = document.getElementById('taskDetailNotes');
+      const btnComp = document.getElementById('btnDetailToggleComplete');
+      const iconComp = document.getElementById('detailCompleteIcon');
+      const textComp = document.getElementById('detailCompleteText');
+
+      if (titleEl) {
+        titleEl.textContent = task.title || '제목 없음';
+        titleEl.classList.toggle('completed', !!task.completed);
+      }
+
+      if (badgeEl) {
+        if (task.completed) {
+          badgeEl.className = 'task-badge badge-none';
+          badgeEl.textContent = '완료됨';
+        } else if (task.badgeType && task.badgeType !== 'none') {
+          badgeEl.className = `task-badge badge-${task.badgeType}`;
+          badgeEl.textContent = task.badgeText;
+        } else if (task.dueDate) {
+          badgeEl.className = 'task-badge badge-future';
+          badgeEl.textContent = `마감: ${task.dueDate.replace(/-/g, '.')}`;
+        } else {
+          badgeEl.className = 'task-badge badge-none';
+          badgeEl.textContent = '기한 없음';
+        }
+      }
+
+      if (dueEl) {
+        if (task.dueDate) {
+          const dayName = getKoreanDayNameFromYmd(task.dueDate);
+          const dayStr = dayName ? ` (${dayName})` : '';
+          dueEl.textContent = `${task.dueDate.replace(/-/g, '.')}${dayStr}`;
+        } else {
+          dueEl.textContent = '설정된 마감일이 없습니다.';
+        }
+      }
+
+      if (notesEl) {
+        if (task.notes && task.notes.trim()) {
+          notesEl.innerHTML = linkifyText(escapeHtml(task.notes.trim()));
+        } else {
+          notesEl.innerHTML = '<span style="color: var(--text-subtle);">등록된 메모가 없습니다.</span>';
+        }
+      }
+
+      if (btnComp && iconComp && textComp) {
+        if (task.completed) {
+          btnComp.className = 'btn-detail-complete revert';
+          iconComp.textContent = '↩';
+          textComp.textContent = '다시 진행하기';
+        } else {
+          btnComp.className = 'btn-detail-complete';
+          iconComp.textContent = '✓';
+          textComp.textContent = '완료하기';
+        }
+      }
+
+      if (sheet && backdrop) {
+        backdrop.classList.add('show');
+        sheet.classList.add('show');
+      }
+    }
+
+    function closeTaskDetailSheet() {
+      const sheet = document.getElementById('taskDetailSheet');
+      const backdrop = document.getElementById('taskDetailSheetBackdrop');
+      if (sheet && backdrop) {
+        sheet.classList.remove('show');
+        backdrop.classList.remove('show');
+      }
+      tasksState.currentDetailTaskId = null;
+    }
+
+    function onDetailToggleCompleteAction() {
+      const id = tasksState.currentDetailTaskId;
+      if (!id) return;
+      closeTaskDetailSheet();
+      toggleTaskCheck(id);
+    }
+
+    function onDetailEditAction() {
+      const id = tasksState.currentDetailTaskId;
+      if (!id) return;
+      const all = [...tasksState.activeTasks, ...tasksState.completedTasks];
+      const task = all.find(t => t.id === id);
+      closeTaskDetailSheet();
+      if (task) {
+        openTaskEditSheet(true, task);
+      }
+    }
+
+    function onDetailDeleteAction() {
+      const id = tasksState.currentDetailTaskId;
+      if (!id) return;
+      closeTaskDetailSheet();
+      tasksState.editingTaskId = id;
+      deleteTaskAction();
+    }
+
+    function linkifyText(escapedText) {
+      if (!escapedText) return '';
+      const urlPattern = /(https?:\/\/[^\s<]+)/g;
+      return escapedText.replace(urlPattern, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+
+    function getKoreanDayNameFromYmd(ymdStr) {
+      if (!ymdStr || !/^\d{4}-\d{2}-\d{2}$/.test(ymdStr)) return '';
+      const parts = ymdStr.split('-');
+      const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0));
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return days[d.getUTCDay()];
+    }
+
+    function onTaskItemClick(taskId) {
+      openTaskDetailSheet(taskId);
+    }
+
+    function setTaskQuickDate(type) {
+      haptic('light');
+      const dateInput = document.getElementById('taskInputDueDate');
+      const now = new Date();
+      let targetDateStr = '';
+
+      if (type === 'TODAY') {
+        targetDateStr = formatYmd(now);
+      } else if (type === 'TOMORROW') {
+        const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+        targetDateStr = formatYmd(tomorrow);
+      } else if (type === 'NONE') {
+        targetDateStr = '';
+      }
+
+      if (dateInput) dateInput.value = targetDateStr;
+      syncQuickDateButtons(targetDateStr);
+    }
+
+    function onTaskDateInputChange() {
+      const dateInput = document.getElementById('taskInputDueDate');
+      syncQuickDateButtons(dateInput ? dateInput.value : '');
+    }
+
+    function syncQuickDateButtons(dateStr) {
+      const todayStr = formatYmd(new Date());
+      const tomorrowStr = formatYmd(new Date(Date.now() + 24 * 60 * 60 * 1000));
+
+      const btnToday = document.getElementById('taskQuickToday');
+      const btnTomorrow = document.getElementById('taskQuickTomorrow');
+      const btnNone = document.getElementById('taskQuickNone');
+
+      if (btnToday) btnToday.classList.toggle('active', dateStr === todayStr);
+      if (btnTomorrow) btnTomorrow.classList.toggle('active', dateStr === tomorrowStr);
+      if (btnNone) btnNone.classList.toggle('active', !dateStr);
+    }
+
+    function formatYmd(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function saveTaskAction() {
+      const titleInput = document.getElementById('taskInputTitle');
+      const dateInput = document.getElementById('taskInputDueDate');
+      const notesInput = document.getElementById('taskInputNotes');
+
+      const title = titleInput ? titleInput.value.trim() : '';
+      const dueDate = dateInput ? dateInput.value : '';
+      const notes = notesInput ? notesInput.value.trim() : '';
+
+      if (!title) {
+        haptic('warning');
+        toast('할 일 제목을 입력해 주세요.');
+        if (titleInput) titleInput.focus();
+        return;
+      }
+
+      haptic('medium');
+      const editId = tasksState.editingTaskId;
+      closeTaskEditSheet();
+
+      if (editId) {
+        // 수정 모드
+        toast(`[${title}] 할 일을 수정하는 중...`);
+        if (!isGasEnvironment()) {
+          const all = [...tasksState.activeTasks, ...tasksState.completedTasks];
+          const item = all.find(t => t.id === editId);
+          if (item) {
+            item.title = title;
+            item.dueDate = dueDate;
+            item.notes = notes;
+          }
+          loadTasksData();
+          toast('할 일이 수정되었습니다.');
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(res => {
+            toast('할 일이 수정되었습니다.');
+            loadTasksData();
+          })
+          .withFailureHandler(err => {
+            toast('수정 실패: ' + (err.message || err));
+          })
+          .apiUpdateTask(editId, title, dueDate, notes);
+
+      } else {
+        // 새 할 일 추가 모드
+        toast(`[${title}] 할 일을 등록하는 중...`);
+        if (!isGasEnvironment()) {
+          mockTasks.activeTasks.unshift({
+            id: 'mock-' + Date.now(),
+            title: title,
+            dueDate: dueDate,
+            notes: notes,
+            badgeType: dueDate ? 'future' : 'none',
+            badgeText: dueDate ? dueDate : '',
+            completed: false
+          });
+          mockTasks.summary.totalCount++;
+          loadTasksData();
+          toast('새 할 일이 등록되었습니다.');
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(res => {
+            toast('새 할 일이 등록되었습니다.');
+            loadTasksData();
+          })
+          .withFailureHandler(err => {
+            toast('등록 실패: ' + (err.message || err));
+          })
+          .apiCreateTask(title, dueDate, notes);
+      }
+    }
+
+    function deleteTaskAction() {
+      const editId = tasksState.editingTaskId;
+      if (!editId) return;
+
+      if (!confirm('정말 이 할 일을 삭제하시겠습니까?')) {
+        return;
+      }
+
+      haptic('warning');
+      closeTaskEditSheet();
+      toast('할 일을 삭제하는 중...');
+
+      if (!isGasEnvironment()) {
+        mockTasks.activeTasks = mockTasks.activeTasks.filter(t => t.id !== editId);
+        mockTasks.completedTasks = mockTasks.completedTasks.filter(t => t.id !== editId);
+        mockTasks.summary.totalCount = mockTasks.activeTasks.length;
+        mockTasks.summary.completedCount = mockTasks.completedTasks.length;
+        loadTasksData();
+        toast('할 일이 삭제되었습니다.');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          toast('할 일이 삭제되었습니다.');
+          loadTasksData();
+        })
+        .withFailureHandler(err => {
+          toast('삭제 실패: ' + (err.message || err));
+        })
+        .apiDeleteTask(editId);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 시작 초기화 (GAS iframe document.readyState 타이밍 완벽 방어)
+    function startApp() {
+      try { initTheme(); } catch (e) { console.warn('initTheme 오류:', e); }
+      try { updateHomeSummaries(); } catch (e) { console.warn('updateHomeSummaries 오류:', e); }
+      try { loadInitialData(); } catch (e) { console.warn('loadInitialData 오류:', e); }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+
+</body>
+
+</html>

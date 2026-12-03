@@ -1,0 +1,12 @@
+# Local environment & GAS clasp config (prevent accidental secret/ID leaks)
+.clasp.json
+.env
+.env.*
+*.local
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
