@@ -7,7 +7,49 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 
 ---
 
-## 1. 핵심 아키텍처 및 기능
+## 1. 초기 구축 및 배포 가이드 (A to Z)
+
+```text
+[1단계] 텔레그램 봇 생성 (@BotFather /newbot, 프로필 사진 /setuserpic)
+   │
+[2단계] 본인 Chat ID 확인 (@userinfobot 또는 getUpdates API)
+   │
+[3단계] Gemini API 키 발급 (https://aistudio.google.com/)
+   │
+[4단계] 구글 캘린더 ID 확인 (primary 및 선택적 서브 캘린더)
+   │
+[5단계] GAS 프로젝트 생성, 코드 등록, Google Tasks API 고급 서비스 추가, 스크립트 속성 입력
+   │
+[6단계] Web App 배포(액세스 권한: 모든 사용자) 및 텔레그램 웹훅·메뉴 버튼 연동
+```
+
+### 5단계 상세: GAS 프로젝트 설정
+1. [Google Apps Script](https://script.google.com/home)에서 새 프로젝트 생성 후 `Code.gs`에 [code.js](code.js) 전체를 붙여넣습니다.
+2. 파일 추가(`+` → HTML)로 **`briefing_ui`**(`briefing_ui.html`)를 만들고 [briefing_ui.html](briefing_ui.html) 전체를 붙여넣습니다.
+3. **고급 서비스 추가 (필수)**: 좌측 `[서비스(+)]` → **`Google Tasks API`** 선택 → 식별자가 **`Tasks`**인지 확인 후 추가합니다. (누락 시 `ReferenceError: Tasks is not defined` 발생)
+4. 좌측 `[프로젝트 설정]` → `[스크립트 속성]`에 아래 3장의 필수/선택 키를 등록합니다.
+
+### 6단계 상세: Web App 배포 및 웹훅 연동
+1. 우측 상단 **[배포] → [새 배포] → [웹 앱]** 선택:
+   * **다음 사용자 권한으로 실행**: `나 (본인 계정)`
+   * **액세스 권한이 있는 사용자**: **`모든 사용자 (Anyone)`** (미설정 시 텔레그램 웹훅이 차단됨)
+2. 배포 완료 후 발급된 **웹 앱 URL**(`https://script.google.com/.../exec`)을 복사합니다.
+3. 브라우저에서 아래 URL을 열어 웹훅을 등록합니다 (`"ok": true` 확인):
+   ```text
+   https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=<WEBAPP_URL>
+   ```
+4. `@BotFather` → `/mybots` → 봇 선택 → `Bot Settings` → `Menu Button` → `Configure menu button`에서 위 웹 앱 URL과 버튼 이름(예: `스케줄 봇`)을 등록합니다.
+
+### 최초 구동 확인
+봇 채팅방에서 아래 순서로 정상 동작을 확인합니다.
+1. `/start` — 환영 메시지 및 시스템 상태 확인
+2. `/스케줄봇프로필` — 봇 프로필 사진 동기화 (또는 웹앱 헤더 아바타 터치 → `[지금 동기화]`)
+3. `/트리거확인` — 자동 브리핑 트리거 상태 점검
+4. `/설정` — 브리핑 및 캘린더 설정 확인 및 미니 웹앱 실행
+
+---
+
+## 2. 핵심 아키텍처 및 기능
 
 ### 핵심 파이프라인
 1. **입력 수신**: 텔레그램으로 일상 줄글, 학교 공문/공지 전문, 또는 포스터·공문 사진 전송 (`doPost` + `MY_CHAT_ID` 1인 인증)
@@ -37,7 +79,7 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 
 ---
 
-## 2. 스크립트 속성 (`PropertiesService`) 규격
+## 3. 스크립트 속성 (`PropertiesService`) 규격
 
 ### 필수 및 선택 환경 변수 (GAS 프로젝트 설정에서 수동 등록)
 | 속성 키 (Key) | 필수 | 예시 / 기본값 | 설명 |
@@ -54,48 +96,6 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 * `PENDING_REGISTRATION` / `PENDING_BRIEFING_ACTION`: 확인 대기 중인 작업 및 만료 정보
 * `REGISTERED_RECORDS`: 건별 되돌리기(`Undo`)용 등록 ID 매핑
 * `BOT_AVATAR_CHUNK_*` / `BOT_AVATAR_CHUNK_COUNT` / `BOT_AVATAR_UPDATED_AT`: 7KB 청크 분할 저장된 봇 프로필 이미지 (`localStorage` 키: `briefing_bot_avatar_cache`)
-
----
-
-## 3. 초기 구축 및 배포 가이드 (A to Z)
-
-```text
-[1단계] 텔레그램 봇 생성 (@BotFather /newbot, 프로필 사진 /setuserpic)
-   │
-[2단계] 본인 Chat ID 확인 (@userinfobot 또는 getUpdates API)
-   │
-[3단계] Gemini API 키 발급 (https://aistudio.google.com/)
-   │
-[4단계] 구글 캘린더 ID 확인 (primary 및 선택적 서브 캘린더)
-   │
-[5단계] GAS 프로젝트 생성, 코드 등록, Google Tasks API 고급 서비스 추가, 스크립트 속성 입력
-   │
-[6단계] Web App 배포(액세스 권한: 모든 사용자) 및 텔레그램 웹훅·메뉴 버튼 연동
-```
-
-### 5단계 상세: GAS 프로젝트 설정
-1. [Google Apps Script](https://script.google.com/home)에서 새 프로젝트 생성 후 `Code.gs`에 [code.js](code.js) 전체를 붙여넣습니다.
-2. 파일 추가(`+` → HTML)로 **`briefing_ui`**(`briefing_ui.html`)를 만들고 [briefing_ui.html](briefing_ui.html) 전체를 붙여넣습니다.
-3. **고급 서비스 추가 (필수)**: 좌측 `[서비스(+)]` → **`Google Tasks API`** 선택 → 식별자가 **`Tasks`**인지 확인 후 추가합니다. (누락 시 `ReferenceError: Tasks is not defined` 발생)
-4. 좌측 `[프로젝트 설정]` → `[스크립트 속성]`에 위 2장의 필수/선택 키를 등록합니다.
-
-### 6단계 상세: Web App 배포 및 웹훅 연동
-1. 우측 상단 **[배포] → [새 배포] → [웹 앱]** 선택:
-   * **다음 사용자 권한으로 실행**: `나 (본인 계정)`
-   * **액세스 권한이 있는 사용자**: **`모든 사용자 (Anyone)`** (미설정 시 텔레그램 웹훅이 차단됨)
-2. 배포 완료 후 발급된 **웹 앱 URL**(`https://script.google.com/.../exec`)을 복사합니다.
-3. 브라우저에서 아래 URL을 열어 웹훅을 등록합니다 (`"ok": true` 확인):
-   ```text
-   https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=<WEBAPP_URL>
-   ```
-4. `@BotFather` → `/mybots` → 봇 선택 → `Bot Settings` → `Menu Button` → `Configure menu button`에서 위 웹 앱 URL과 버튼 이름(예: `스케줄 봇`)을 등록합니다.
-
-### 최초 구동 확인
-봇 채팅방에서 아래 순서로 정상 동작을 확인합니다.
-1. `/start` — 환영 메시지 및 시스템 상태 확인
-2. `/스케줄봇프로필` — 봇 프로필 사진 동기화 (또는 웹앱 헤더 아바타 터치 → `[지금 동기화]`)
-3. `/트리거확인` — 자동 브리핑 트리거 상태 점검
-4. `/설정` — 브리핑 및 캘린더 설정 확인 및 미니 웹앱 실행
 
 ---
 
