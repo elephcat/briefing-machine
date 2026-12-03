@@ -1,6 +1,6 @@
 <a id="top"></a>
 
-# 🦉 bv_gas_schedule_bot (브리핑 머신)
+# 🦉 브리핑 머신 (Briefing Machine)
 
 Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹앱**입니다.
 텔레그램 채팅창에 **일상 줄글·공지문·사진**만 보내면 Gemini AI가 **구글 캘린더 일정**과 **Google Tasks 할 일**로 자동 분리해 등록해 주고, 원하는 시각과 요일마다 **오늘·내일·주간 브리핑**을 받아볼 수 있습니다.
@@ -134,6 +134,8 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 
 ## 2. 초기 구축 및 배포 가이드 (A to Z)
 
+> 💡 **이름 설정 안내**: 본 가이드와 스크린샷에 등장하는 봇 이름(`나만의 브리핑 비서 (예시)`), 봇 유저네임(`sample_briefing_2026_bot`), 캘린더 이름(`업무 일정 (예시)`), GAS 프로젝트 이름(`나만의 브리핑 머신 (예시)`)은 이해를 돕기 위한 예시입니다. **실제 구축 시에는 본인이 희망하는 이름으로 자유롭게 정하셔도 됩니다.**
+
 ```text
 [1단계] 텔레그램 봇 생성 (@BotFather /newbot, 프로필 사진 /setuserpic)
    │
@@ -151,8 +153,8 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 ### 1단계. 텔레그램 봇 생성 및 토큰 발급
 1. 텔레그램 검색창에서 **`@BotFather`**(파란색 공식 인증 배지 확인)를 찾아 `/start`로 대화를 시작합니다.
 2. `/newbot`을 입력한 뒤 순서대로 응답합니다.
-   * **봇 이름(Name)**: 채팅 목록에 표시될 이름 (예: `스케줄 비서`)
-   * **봇 유저네임(Username)**: 영문자로 시작하고 반드시 `bot` 또는 `_bot`으로 끝나야 합니다 (예: `my_personal_schedule_bot`).
+   * **봇 이름(Name)**: 채팅 목록에 표시될 이름 — **원하는 이름으로 자유롭게 입력** (예: `나만의 브리핑 비서 (예시)`)
+   * **봇 유저네임(Username)**: 영문자로 시작하고 반드시 `bot` 또는 `_bot`으로 끝나야 하며, 다른 사람과 중복되지 않는 **원하는 영문 아이디로 자유롭게 입력** (예: `sample_briefing_2026_bot`)
 3. 생성이 완료되면 아래처럼 **HTTP API 토큰**이 출력됩니다. 이 값이 `TELEGRAM_BOT_TOKEN`이며, 외부에 유출되지 않도록 안전하게 보관하세요.
    ```text
    Use this token to access the HTTP API:
@@ -160,13 +162,16 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
    ```
 4. **(선택) 프로필 사진 등록**: `@BotFather`에 `/setuserpic` 입력 → 생성한 봇 선택 → 원하는 프로필 이미지를 사진 형식(압축 전송)으로 보냅니다. 추후 웹앱 상단 아바타로 동기화됩니다.
 
-![1단계: @BotFather 검색 화면](assets/step1_botfather.png)
+<img src="assets/step1_botfather_newbot.png" alt="1단계: @BotFather 새 봇 생성 화면" width="680">
 
 ### 2단계. 내 텔레그램 Chat ID 확인
 허가된 본인만 캘린더·할 일을 조작할 수 있도록 **1인 보안 인증(`MY_CHAT_ID`)**에 사용합니다.
 * **방법 1 (`@userinfobot` 이용, 가장 빠름)**
   1. 텔레그램에서 **`@userinfobot`** 검색 후 `/start`를 전송합니다.
   2. 회신 메시지의 `Id:` 뒤에 표시된 숫자(예: `123456789`)를 복사합니다.
+
+  <img src="assets/step2_chat_id.png" alt="2단계: @userinfobot Chat ID 확인 화면" width="680">
+
 * **방법 2 (공식 API로 직접 확인)**
   1. 1단계에서 만든 본인 봇 채팅방에 아무 메시지(예: `안녕`)를 보냅니다.
   2. 브라우저 주소창에 아래 URL(`<봇토큰>`에 1단계 토큰 대입)을 입력해 접속합니다.
@@ -177,38 +182,38 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 
 ### 3단계. Gemini API 키 발급
 1. [Google AI Studio](https://aistudio.google.com/)에 접속해 구글 계정으로 로그인합니다.
-2. 좌측 또는 상단의 **`[Get API key]`** → **`[Create API key]`**를 클릭하고 프로젝트를 선택(또는 새로 생성)합니다.
+2. 좌측 또는 상단의 **`[Get API key]`** → **`[API 키 만들기]`**를 클릭하고 프로젝트를 선택(또는 새로 생성)한 뒤 키를 생성합니다.
 3. 생성된 `AIzaSy...` 형태의 키를 복사합니다. 이 값이 `GEMINI_API_KEY`입니다.
    * 기본 모델은 `gemini-3.8-flash`를 사용하며, 일시 과부하(503)·한도 초과(429)·미지원(404) 시 `gemini-3.5-flash-lite`로 자동 폴백됩니다. 무료 등급에는 일일 호출 한도가 있으므로 필요 시 참고하세요.
 
-![3단계: Google AI Studio API 키 발급 화면](assets/step3_gemini_apikey.png)
+![3단계: Google AI Studio 새 API 키 만들기 화면](assets/step3_gemini_apikey.png)
 
 ### 4단계. 구글 캘린더 ID 확인
 1. **기본 개인 캘린더**: 별도 ID를 찾을 필요 없이 **`primary`**를 사용합니다.
-2. **업무/학교 서브 캘린더 (선택)**: 일정을 분리 관리하려면 [Google Calendar 웹](https://calendar.google.com/) → 좌측 '내 캘린더'에서 대상 캘린더 `⋮` → **[설정 및 공유]** → **[캘린더 통합]** 섹션의 **캘린더 ID**(예: `c_xxx@group.calendar.google.com`)를 복사합니다.
+2. **업무/학교 서브 캘린더 (선택)**: 일정을 분리 관리하려면 [Google Calendar 웹](https://calendar.google.com/)에서 원하는 이름(예: `업무 일정 (예시)`)의 서브 캘린더를 만든 뒤, 좌측 '내 캘린더'에서 대상 캘린더 `⋮` → **[설정 및 공유]** → **[캘린더 통합]** 섹션의 **캘린더 ID**(예: `c_xxx@group.calendar.google.com`)를 복사합니다.
    * *서브 캘린더를 등록하지 않고 비워두면 단일 캘린더(`primary`) 모드로 자동 동작합니다.*
 
 ![4단계: 구글 캘린더 통합 및 캘린더 ID 확인](assets/step4_calendar_id.png)
 
 ### 5단계. GAS 프로젝트 생성 및 설정
 1. **프로젝트 생성 및 코드 등록**
-   1. [Google Apps Script 대시보드](https://script.google.com/home) (또는 Google Drive → `[새로 만들기]` → `[더보기]` → `[Google Apps Script]`)에서 새 프로젝트를 만듭니다.
-   2. 상단 프로젝트 이름을 `브리핑 머신` 등으로 변경합니다.
+   1. [Google Apps Script 대시보드](https://script.google.com/home) (또는 Google Drive → `[새로 만들기]` → `[더보기]` → `[Google Apps Script]`)에서 **`[새 프로젝트]`**를 만듭니다.
+   2. 상단 `제목 없는 프로젝트`를 클릭해 **원하는 프로젝트 이름으로 변경**합니다 (예: `나만의 브리핑 머신 (예시)`).
    3. 기본 생성된 `Code.gs` 내용을 모두 지우고, [code.js](code.js) 전체를 복사해 붙여넣습니다.
-   4. 좌측 파일 목록 `[+]` → **`HTML`**을 선택하고, 파일 이름을 확장자 없이 정확히 **`briefing_ui`**로 입력합니다(`briefing_ui.html` 자동 생성).
+   4. 좌측 파일 목록 `[+]` → **`HTML`**을 선택하고, 파일 이름을 확장자 없이 정확히 **`briefing_ui`**로 입력합니다(`briefing_ui.html` 자동 생성). *(이 파일명은 코드에서 직접 호출하므로 그대로 유지해 주세요.)*
    5. 생성된 `briefing_ui.html`의 기본 태그를 지우고 [briefing_ui.html](briefing_ui.html) 전체를 붙여넣은 뒤 저장(`Ctrl + S`)합니다.
 
-   ![5-1단계: GAS 프로젝트 파일 구성 (Code.gs, briefing_ui.html)](assets/step5_gas_files.png)
+   ![5-1단계: 새 GAS 프로젝트 파일 구성 (Code.gs, briefing_ui.html)](assets/step5_1_gas_files.png)
 
 2. **필수 고급 서비스 추가 (`Google Tasks API`)**
    * ⚠️ 누락 시 할 일 조회/등록 시 `ReferenceError: Tasks is not defined` 오류가 발생합니다.
    1. GAS 에디터 좌측 **[서비스(+)]** 버튼을 클릭합니다.
-   2. **`Google Tasks API`**를 선택하고, 버전(v1)과 식별자가 정확히 **`Tasks`**인지 확인한 뒤 **[추가]**를 클릭합니다.
+   2. **`Google Tasks API`**를 선택하고, 버전(`v1`)과 식별자가 정확히 **`Tasks`**인지 확인한 뒤 **[추가]**를 클릭합니다.
 
-   ![5-2단계: Google Tasks API 고급 서비스 설정](assets/step5_gas_tasks_service.png)
+   ![5-2단계: Google Tasks API 서비스 최초 추가 화면](assets/step5_2_gas_tasks_service.png)
 
 3. **스크립트 속성(`ScriptProperties`) 등록**
-   1. 좌측 하단 **[프로젝트 설정](⚙️)** → 하단 **[스크립트 속성]** → **[스크립트 속성 수정]** → **[속성 추가]**로 아래 표의 항목을 등록합니다.
+   1. 좌측 하단 **[프로젝트 설정](⚙️)** → 하단 **[스크립트 속성]** → **[스크립트 속성 추가]**로 아래 표의 항목을 등록합니다.
 
    | 속성 키 (Key) | 필수 | 예시 / 기본값 | 설명 |
    | :--- | :---: | :--- | :--- |
@@ -221,7 +226,7 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
 
    2. 입력을 마친 뒤 **[스크립트 속성 저장]**을 클릭합니다.
 
-   ![5-3단계: GAS 프로젝트 설정 및 스크립트 속성](assets/step5_gas_properties.png)
+   ![5-3단계: GAS 프로젝트 설정 및 스크립트 속성 입력 예시](assets/step5_3_gas_properties.png)
 
 ### 6단계. Web App 배포 및 텔레그램 연동
 1. **Web App 배포**
@@ -231,10 +236,10 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
       * **다음 사용자 권한으로 실행**: **`나 (본인 구글 계정)`**
       * **액세스 권한이 있는 사용자**: ⚠️ **`모든 사용자 (Anyone)`**
         *(텔레그램 서버의 웹훅 요청을 받으려면 반드시 `모든 사용자`여야 하며, 실제 데이터 접근은 코드 내 `MY_CHAT_ID`로 차단됩니다.)*
-   3. **[배포]** 클릭 후 권한 승인 창이 뜨면 **계정 선택 → `Advanced(고급)` → `Go to 브리핑 머신 (unsafe)` → `Allow(허용)`** 순으로 승인합니다.
+   3. **[배포]** 클릭 후 권한 승인 창이 뜨면 **계정 선택 → `Advanced(고급)` → `Go to 프로젝트명 (unsafe)` → `Allow(허용)`** 순으로 승인합니다.
    4. 발급된 **웹 앱 URL**(`https://script.google.com/macros/s/AKfycbx.../exec`)을 복사합니다.
 
-   ![6단계: GAS 웹 앱 새 배포 설정](assets/step6_gas_deploy.png)
+   ![6-1단계: GAS 웹 앱 새 배포 설정](assets/step6_1_gas_deploy.png)
 
 2. **텔레그램 웹훅(Webhook) 등록**
    * **방법 A (브라우저 URL 호출)**: 새 탭에 아래 주소를 입력해 접속하고 `{"ok": true, "result": true, "description": "Webhook was set"}` 응답을 확인합니다.
@@ -245,7 +250,10 @@ Google Apps Script(GAS) 기반의 **텔레그램 개인 비서 봇 & 미니 웹�
    * **방법 B (GAS 에디터 함수 실행)**: 에디터 상단 실행 함수 목록에서 `registerOfficialWebhook`을 선택해 실행할 수도 있습니다.
 3. **채팅창 하단 메뉴 버튼(미니 웹앱) 연결**
    1. `@BotFather`에서 `/mybots` 입력 → 본인 봇 선택 → **`Bot Settings`** → **`Menu Button`** → **`Configure menu button`** 선택.
-   2. 1번에서 복사한 **웹 앱 URL**을 전송한 뒤, 버튼에 표시할 이름(예: `스케줄 봇`)을 전송합니다.
+   2. 1번에서 복사한 **웹 앱 URL**을 전송한 뒤, 버튼에 표시할 이름(원하는 이름으로 자유롭게 지정, 예: `스케줄 봇`)을 전송합니다.
+
+   <img src="assets/step6_2_botfather_menu.png" alt="6-2단계: @BotFather Menu Button 설정 화면" width="680">
+
 4. **코드 수정 시 재배포 규칙**
    * 이후 코드를 수정하면 `Ctrl + S`만으로는 실제 봇과 웹앱에 반영되지 않습니다. 반드시 **[배포] → [배포 관리] → [수정(연필 아이콘)] → [버전: 새 버전] → [배포]**를 실행하세요.
 
