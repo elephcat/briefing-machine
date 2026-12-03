@@ -25,7 +25,7 @@
   * **마크다운 문서 2종 체제 통합**: `antigravity_handoff.md`와 `스케줄봇이용하는 방법.md`를 [`README.md`](README.md)로 통합하고, 무관한 디자인 문서(`DESIGN-attend.md`) 정리.
   * **공개 배포 전제 코드·문서 정비**: `code.js` 내 프롬프트 예시 및 `testBotLogic()`의 단축 URL을 `https://example.com/schedule`로 치환하고, `CHANGELOG.md`의 로컬 절대경로 링크를 상대경로로 통일.
   * **공개 배포 코딩 원칙 명시**: `README.md`, `CHANGELOG.md`, `code.js`, `briefing_ui.html` 상단에 민감 정보·실제 URL·로컬 경로 하드코딩 금지 원칙 기록.
-  * **README 구성 최적화**: 초기 구축 및 배포 가이드(A to Z)를 `README.md` 최상단(1장)으로 배치하고, 1~6단계 상세 구축 절차 보강.
+  * **README 구성 최적화**: 초기 구축 및 배포 가이드(A to Z)를 `README.md` 최상단(1장)으로 배치하고, 1~6단계 상세 구축 절차 및 민감 정보 마스킹 처리된 시각 가이드 스크린샷(`assets/` 9종) 추가.
 
 ### [2026-12-02] Gemini 다중 모델 자동 폴백 및 할 일 마감 시각 제목 보존 헬퍼 반영
 * **분류**: `[개선]`
