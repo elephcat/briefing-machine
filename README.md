@@ -48,7 +48,7 @@
 웹앱을 열어 브리핑 스케줄과 할 일 체크박스를 터치로 관리할 수 있습니다.
 
 <p align="center">
-  <img src="assets/demo_webapp.gif" alt="텔레그램 미니 웹앱 터치 실구동 데모" width="360">
+  <img src="assets/demo_webapp.gif" alt="텔레그램 미니 웹앱 터치 실구동 데모" width="280">
 </p>
 
 ---
@@ -214,6 +214,38 @@
 1. **기본 개인 캘린더.** 별도 ID를 찾을 필요 없이 `primary`를 사용합니다.
 2. **업무/학교 서브 캘린더 (선택).** 일정을 분리하려면 [Google Calendar 웹](https://calendar.google.com/)에서 원하는 이름(예: `업무 일정 (예시)`)의 서브 캘린더를 만든 뒤, 좌측 '내 캘린더'에서 대상 캘린더의 `⋮` 메뉴를 열어 `[설정 및 공유]`로 이동합니다. `캘린더 통합` 섹션에 있는 캘린더 ID(예: `c_xxx@group.calendar.google.com`)를 복사합니다.
    * 서브 캘린더를 등록하지 않고 비워두면 `primary` 단일 캘린더 모드로 동작합니다.
+   * **서브 캘린더 표기 이름 변경 방법.** 제작자가 학교 업무에 맞추어 사용하므로 서브 캘린더(`WORK_CALENDAR_ID`) 일정 앞의 표기가 `[학교/업무]`로 되어 있습니다. `회사`, `프로젝트` 등 다른 명칭으로 바꾸려면 [code.js](code.js)에서 아래 부분을 수정한 뒤 웹 앱을 새 버전으로 다시 배포하세요.
+     * `getGeminiSystemPrompt` (983줄): `"work"` 캘린더 분류 기준 키워드
+     * `checkScheduleConflicts` (1342줄): `tag: '학교/업무'` (일정 충돌 경고 표기)
+     * `registerCalendarEvents` (1383줄): `calendarNameTag = '학교/업무'` (등록 완료 메시지 표기)
+     * `buildPreRegistrationPrompt` (1912줄): `const tag = (item.calendarType === 'work') ? '학교/업무' : '개인'` (사전 확인 미리보기 표기)
+     * `sendMorningBriefing` (2343, 2348줄) 및 `sendTomorrowBriefing` (2473, 2478줄): `🏫 【학교/업무 일정】` 및 `• 예정된 학교/업무 일정이 없습니다.` (오늘, 내일 브리핑 표기)
+
+   ```javascript
+   // 수정 예시: '학교/업무' 표기를 '회사'로 바꾸는 경우 (code.js)
+
+   // 1) AI 분류 기준 (983줄)
+   // 수정 전: * "work": 학교, 수업, 강의, 보강, 학사일정, 장학, 교직원 회의, ...
+   * "work": 회사, 미팅, 회의, 보고, 프로젝트, 외근, 출장, 세미나 등 업무와 관련된 모든 일정
+
+   // 2) 충돌 검사 (1342줄)
+   // 수정 전: if (workCal) calendarsToCheck.push({ cal: workCal, tag: '학교/업무' });
+   if (workCal) calendarsToCheck.push({ cal: workCal, tag: '회사' });
+
+   // 3) 등록 완료 메시지 (1383줄)
+   // 수정 전: calendarNameTag = '학교/업무';
+   calendarNameTag = '회사';
+
+   // 4) 등록 전 미리보기 (1912줄)
+   // 수정 전: const tag = (item.calendarType === 'work') ? '학교/업무' : '개인';
+   const tag = (item.calendarType === 'work') ? '회사' : '개인';
+
+   // 5) 오늘 브리핑 및 내일 브리핑 제목 (2343, 2348, 2473, 2478줄)
+   // 수정 전: lines.push('🏫 【학교/업무 일정】');
+   // 수정 전: lines.push('• 예정된 학교/업무 일정이 없습니다.');
+   lines.push('🏢 【회사 일정】');
+   lines.push('• 예정된 회사 일정이 없습니다.');
+   ```
 
 ![4단계: 구글 캘린더 통합 및 캘린더 ID 확인](assets/step4_calendar_id.png)
 
