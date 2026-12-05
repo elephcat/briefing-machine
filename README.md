@@ -6,12 +6,6 @@
 
 학교나 직장에서 공지문·안내 포스터·회의 메모가 올 때마다 캘린더 앱과 할 일 앱을 번갈아 열며 날짜와 마감 기한을 직접 옮겨 적는 일은 생각보다 번거롭습니다. 아침마다 오늘 일정과 밀린 할 일을 한눈에 모아보고 싶다는 생각에서 출발해, **별도의 서버 비용 없이 Google Apps Script(GAS)와 Gemini AI만으로 동작하는 텔레그램 봇 & 미니 웹앱**을 만들었습니다.
 
-### ✨ 한눈에 보는 실제 구동 모습
-
-| 💬 자연어 등록 · 수정 · 되돌리기 | ⏰ 맞춤 브리핑 & 할 일 완료 | 📱 텔레그램 미니 웹앱 대시보드 |
-| :---: | :---: | :---: |
-| <img src="assets/demo_register.gif" alt="자연어 일정·할 일 등록 데모" width="270"> | <img src="assets/demo_briefing_tasks.gif" alt="브리핑 설정 및 할 일 완료 데모" width="270"> | <img src="assets/demo_webapp.gif" alt="미니 웹앱 실구동 데모" width="195"> |
-
 * **소스 코드**: [code.js](code.js) (Google Apps Script 백엔드) · [briefing_ui.html](briefing_ui.html) (텔레그램 미니 웹앱 UI)
 
 ### 🧭 바로가기
@@ -23,6 +17,35 @@
   <a href="#properties"><img src="https://img.shields.io/badge/%F0%9F%94%91%20%ED%99%98%EA%B2%BD%20%EB%B3%80%EC%88%98%20%EA%B7%9C%EA%B2%A9-8B5CF6?style=for-the-badge" alt="🔑 환경 변수 규격"></a>
   <a href="#faq"><img src="https://img.shields.io/badge/%F0%9F%9B%A0%EF%B8%8F%20%EC%A3%BC%EC%9D%98%EC%82%AC%ED%95%AD%20%26%20FAQ-F59E0B?style=for-the-badge" alt="🛠️ 주의사항 & FAQ"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/%F0%9F%93%9C%20%EB%B3%80%EA%B2%BD%20%EC%9D%B4%EB%A0%A5-475569?style=for-the-badge" alt="📜 변경 이력"></a>
+</p>
+
+---
+
+### ✨ 모바일 실제 구동 미리보기
+
+#### 1) 오늘 · 내일 · 주간 브리핑 3종 수신
+정해진 예약 시각마다 자동 발송되며, 채팅창에서 `/브리핑` · `/내일브리핑` · `/주간브리핑`을 입력해 즉시 받아볼 수도 있습니다.
+
+<p align="center">
+  <img src="assets/demo_briefings.gif" alt="오늘·내일·주간 브리핑 3종 실구동 데모" width="380">
+</p>
+
+#### 2) 자연어 줄글 입력 → 대화형 수정 → 일정 · 할 일 자동 등록
+평소 말하듯 채팅을 치면 AI가 캘린더 일정과 할 일로 분리해 미리보기를 띄우고, 채팅으로 시간을 고친 뒤 `[확인]`을 누르면 바로 등록됩니다.
+
+<p align="center">
+  <img src="assets/demo_register.gif" alt="자연어 일정·할 일 등록 및 대화형 수정 데모" width="380">
+</p>
+
+#### 3) 채팅창 할 일 빠른 완료 & 텔레그램 미니 웹앱 대시보드
+채팅방에서 `/할일` · `/완료`로 빠르게 처리하거나, 전용 미니 웹앱을 열어 브리핑 스케줄(휠 타임피커)과 할 일 체크박스를 터치로 관리할 수 있습니다.
+
+<p align="center">
+  <img src="assets/demo_tasks.gif" alt="채팅창 할 일 확인 및 완료 데모" width="380">
+</p>
+
+<p align="center">
+  <img src="assets/demo_webapp.gif" alt="텔레그램 미니 웹앱 터치 실구동 데모" width="360">
 </p>
 
 ---
@@ -44,22 +67,25 @@
 
 | 1) 자연어 입력 → 사전 확인 미리보기 | 2) 대화형 수정 → 등록 완료 & 되돌리기 |
 | :---: | :---: |
-| <img src="assets/feature_register_preview.png" alt="자연어 일정 및 할 일 등록 미리보기" width="380"> | <img src="assets/feature_modify_confirm.png" alt="대화형 수정 후 등록 완료 및 되돌리기" width="380"> |
+| <img src="assets/feature_register_preview.png" alt="자연어 일정 및 할 일 등록 미리보기" width="320"> | <img src="assets/feature_modify_confirm.png" alt="대화형 수정 후 등록 완료 및 되돌리기" width="320"> |
 
 ### 1.2 내가 정한 요일과 시각에 찾아오는 맞춤 브리핑
 원하는 시각과 요일(`매일`, `평일`, `주말`, `월,수,금` 등)을 설정해 두면 한국 시간(KST) 정각에 맞춰 텔레그램으로 브리핑이 도착합니다. 급하게 확인하고 싶을 때는 명령어 하나로 즉시 받아볼 수 있습니다.
 
-* **3종 브리핑 지원**:
+* **3종 브리핑 지원 (한 이미지로 비교하기)**:
   * **오늘 브리핑 (`/브리핑`)**: 오늘의 일정 + 오늘 마감·기한 지난 할 일 + 향후 7일 할 일 요약
   * **내일 브리핑 (`/내일브리핑`)**: 전날 저녁 등에 미리 받아보는 내일의 일정 및 마감 할 일
   * **주간 브리핑 (`/주간브리핑`)**: 향후 7일간 일정·할 일이 있는 날짜만 골라 일자별로 압축 브리핑 (빈 날짜 생략)
+
+![오늘·내일·주간 브리핑 3종 한눈에 비교](assets/briefing_3types.png)
+
 * **채팅과 웹앱 어디서든 브리핑 설정**:
   * 채팅방에서 `/브리핑추가 08:30 평일`, `/브리핑목록`, `/브리핑삭제 08:30`으로 바로 제어할 수 있고,
   * 하단 메뉴 버튼이나 `/설정`으로 **텔레그램 미니 웹앱**을 열면 스위치(ON/OFF)와 휠 타임피커로 시각·요일을 편하게 바꿀 수 있습니다.
 
-| 채팅으로 브리핑 설정 및 `/브리핑` 조회 | 미니 웹앱에서 브리핑 자동 발송·시각 설정 |
+| 채팅으로 브리핑 설정 및 조회 | 미니 웹앱에서 브리핑 자동 발송·시각 설정 |
 | :---: | :---: |
-| <img src="assets/feature_briefing_config_and_run.png" alt="채팅 브리핑 설정 및 조회" width="380"> | <img src="assets/webapp_briefing_detail.png" alt="미니 웹앱 브리핑 설정 화면" width="240"> |
+| <img src="assets/feature_briefing_config_and_run.png" alt="채팅 브리핑 설정 및 조회" width="360"> | <img src="assets/webapp_briefing_detail.png" alt="미니 웹앱 브리핑 설정 화면" width="260"> |
 
 ### 1.3 채팅창에서도, 미니 웹앱에서도 바로 끝내는 할 일 관리
 할 일을 확인하고 완료 처리하는 일도 **채팅 명령어**와 **미니 웹앱** 두 가지 방식을 모두 지원합니다.
@@ -73,7 +99,7 @@
 
 | 채팅 `/할일` 확인 및 `/완료` 처리 | `/설정` 미니 웹앱 실행 버튼 |
 | :---: | :---: |
-| <img src="assets/feature_tasks_complete.png" alt="채팅 할 일 조회 및 완료 처리" width="380"> | <img src="assets/feature_webapp_launcher.png" alt="설정 명령어 미니 웹앱 실행" width="380"> |
+| <img src="assets/feature_tasks_complete.png" alt="채팅 할 일 조회 및 완료 처리" width="300"> | <img src="assets/feature_webapp_launcher.png" alt="설정 명령어 미니 웹앱 실행" width="360"> |
 
 | 미니 웹앱 홈 대시보드 | 미니 웹앱 할 일 확인 및 완료 처리 |
 | :---: | :---: |
